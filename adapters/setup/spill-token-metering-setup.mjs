@@ -28,7 +28,7 @@ const installedRuntimeInstructionPath = join(installRoot, "setup", "runtime-inst
 const sharedRuntimeInstructionPath = expandHome(
   args.sharedInstruction ?? join(targetHome, ".spill", "runtime-instruction.md")
 );
-const defaultAdapters = "codex,claude,antigravity";
+const defaultAdapters = "codex,claude,antigravity,grok";
 const managedRuntimeRulesBegin = "# spill-token-metering:begin";
 const managedRuntimeRulesEnd = "# spill-token-metering:end";
 const managedRuntimeInstructionBegin = "<!-- spill-token-metering-instruction:begin -->";
@@ -91,6 +91,17 @@ const adapters = {
     executable: false,
     detect: async () => await exists(join(targetHome, ".gemini")) || await commandExists("gemini"),
     configure: configureAntigravity,
+  },
+  grok: {
+    id: "grok",
+    title: "Grok Build",
+    // The app's native importer reads Grok's own per-session usage.json
+    // ledger, so Grok needs no Spill hook file or adapter script.
+    source: null,
+    destination: null,
+    executable: false,
+    detect: async () => await exists(join(targetHome, ".grok")) || await commandExists("grok"),
+    configure: null,
   },
   openai: {
     id: "openai",
@@ -1107,14 +1118,14 @@ Options:
   --apply                 Copy adapters, configure Codex/Claude hooks, remove legacy Claude scanner, and remove managed AGY hooks in one pass.
   --metering-only         Install exact token collection without adding shared runtime instructions or instruction bridges.
   --force                 Install every included adapter even when it is not a default adapter or detected.
-  --include LIST          Comma list. Default: codex,claude,antigravity. Optional: openai.
+  --include LIST          Comma list. Default: codex,claude,antigravity,grok. Optional: openai.
   --source-root PATH      Adapter source root. Default: repo or bundled adapters directory.
   --install-dir PATH      Adapter install root. Default: ~/Library/Application Support/Spill/adapters.
   --runtime-instruction-source PATH
                           Shared runtime instruction source. Default: bundled or repo runtime-instruction.md.
   --shared-instruction PATH
                           Installed shared instruction. Default: ~/.spill/runtime-instruction.md.
-  --label TOOL            Write a short-lived safe task/stage label for codex, claude, antigravity, or openai.
+  --label TOOL            Write a short-lived safe task/stage label for codex, claude, antigravity, grok, or openai.
   --if-absent             With --label, keep an active same-tool label instead of overwriting it.
   --task-type SLUG        Safe task label for --label.
   --stage SLUG            Safe stage label for --label.
@@ -1126,6 +1137,8 @@ Default mode is a dry-run. A normal --apply run installs Codex/Claude Code
 hook adapters and configures Antigravity/AGY active importer cleanup together,
 even if the current agent is only one of those tools. Codex is the
 OpenAI-backed agent runtime hook. Antigravity/AGY has no Spill runtime hook.
+Grok Build has no Spill runtime hook either: the app reads the exact per-turn
+usage Grok records in ~/.grok/sessions/<cwd>/<session-id>/usage.json.
 The OpenAI SDK adapter is optional and installs only when included explicitly.
 The helper also installs or refreshes itself and the read-only local usage stats
 helper at the default setup command path. It writes one shared agent instruction
@@ -1199,7 +1212,10 @@ function safeToolLabel(value) {
   if (normalized === "agy") {
     return "antigravity";
   }
-  if (["codex", "claude", "antigravity", "openai"].includes(normalized)) {
+  if (normalized === "grok-build" || normalized === "grok-cli") {
+    return "grok";
+  }
+  if (["codex", "claude", "antigravity", "grok", "openai"].includes(normalized)) {
     return normalized;
   }
   throw new Error(`Invalid --label tool: ${value}`);

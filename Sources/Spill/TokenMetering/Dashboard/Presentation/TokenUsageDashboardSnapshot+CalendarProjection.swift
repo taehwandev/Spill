@@ -37,9 +37,11 @@ extension TokenUsageDashboardSnapshot {
             canNavigatePreviousCalendarMonth: calendar.compare(month, to: firstMonth, toGranularity: .month) == .orderedDescending,
             canNavigateNextCalendarMonth: calendar.compare(month, to: currentMonth, toGranularity: .month) == .orderedAscending,
             codexLastUpdated: codexLastUpdated, claudeLastUpdated: claudeLastUpdated,
-            antigravityLastUpdated: antigravityLastUpdated, overallLastUpdated: overallLastUpdated,
+            antigravityLastUpdated: antigravityLastUpdated, grokLastUpdated: grokLastUpdated,
+            overallLastUpdated: overallLastUpdated,
             codexLastUpdatedString: codexLastUpdatedString, claudeLastUpdatedString: claudeLastUpdatedString,
-            antigravityLastUpdatedString: antigravityLastUpdatedString, overallLastUpdatedString: overallLastUpdatedString,
+            antigravityLastUpdatedString: antigravityLastUpdatedString, grokLastUpdatedString: grokLastUpdatedString,
+            overallLastUpdatedString: overallLastUpdatedString,
             comparisonTotalTokens: comparisonTotalTokens,
             canNavigatePreviousPeriod: canNavigatePreviousPeriod, canNavigateNextPeriod: canNavigateNextPeriod
         )

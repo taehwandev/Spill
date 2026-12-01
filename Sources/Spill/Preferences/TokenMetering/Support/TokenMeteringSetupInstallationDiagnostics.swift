@@ -26,7 +26,8 @@ enum TokenMeteringSetupInstallationDiagnostics {
             return TokenMeteringAdapterConnectionDiagnostics.status(
                 for: TokenMeteringAdapterKit.claudeCode
             ).isActive
-        case .antigravity:
+        case .antigravity, .grok:
+            // Native active importers: nothing to install beyond the app.
             return true
         case .openAI, .unknown:
             return false
@@ -37,17 +38,17 @@ enum TokenMeteringSetupInstallationDiagnostics {
         for tool: TokenUsageAITool,
         runtimeInstalled: Bool
     ) -> TokenMeteringAdapterConnectionStatus {
-        guard tool == .antigravity else {
-            guard let adapter = TokenMeteringAdapterKit.localRuntimeAdapters.first(where: {
-                $0.aiTool == tool
-            }) else {
-                return .missing
-            }
-            return TokenMeteringAdapterConnectionDiagnostics.status(for: adapter)
+        // Antigravity and Grok Build use native active importers with no hook.
+        guard tool != .antigravity, tool != .grok else {
+            return runtimeInstalled
+                ? TokenMeteringAdapterConnectionStatus(scriptInstalled: true, hookConfigured: true)
+                : .missing
         }
-
-        return runtimeInstalled
-            ? TokenMeteringAdapterConnectionStatus(scriptInstalled: true, hookConfigured: true)
-            : .missing
+        guard let adapter = TokenMeteringAdapterKit.localRuntimeAdapters.first(where: {
+            $0.aiTool == tool
+        }) else {
+            return .missing
+        }
+        return TokenMeteringAdapterConnectionDiagnostics.status(for: adapter)
     }
 }

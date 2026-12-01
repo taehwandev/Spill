@@ -137,6 +137,9 @@ extension TokenUsageStore {
                 // Live Stop-hook state (default path used by the live importer)
                 let codexLiveState = tokenMeteringDir.appendingPathComponent("codex-session-import-state.json")
                 try? fileManager.removeItem(at: codexLiveState)
+            case .grok:
+                let grokActiveState = sessionStateDir.appendingPathComponent("grok-active-importer-state.json")
+                try? fileManager.removeItem(at: grokActiveState)
             case .claude:
                 let claudeDir = historyImportDir.appendingPathComponent("claude-session-state", isDirectory: true)
                 if let files = try? fileManager.contentsOfDirectory(at: claudeDir, includingPropertiesForKeys: nil) {

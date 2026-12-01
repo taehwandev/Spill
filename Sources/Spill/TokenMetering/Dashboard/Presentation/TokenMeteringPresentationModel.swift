@@ -30,10 +30,12 @@ struct TokenUsageDashboardSnapshot: Equatable {
     let codexLastUpdated: Date?
     let claudeLastUpdated: Date?
     let antigravityLastUpdated: Date?
+    let grokLastUpdated: Date?
     let overallLastUpdated: Date?
     let codexLastUpdatedString: String?
     let claudeLastUpdatedString: String?
     let antigravityLastUpdatedString: String?
+    let grokLastUpdatedString: String?
     let overallLastUpdatedString: String?
     let comparisonTotalTokens: Int?
     let canNavigatePreviousPeriod: Bool
@@ -77,6 +79,7 @@ struct TokenUsageDashboardSnapshot: Equatable {
         codexLastUpdated = lastUpdatedDates.codex
         claudeLastUpdated = lastUpdatedDates.claude
         antigravityLastUpdated = lastUpdatedDates.antigravity
+        grokLastUpdated = lastUpdatedDates.grok
         overallLastUpdated = lastUpdatedDates.overall
 
         let selectedDashboardTool = selectedTool.flatMap { tool in
@@ -344,6 +347,9 @@ struct TokenUsageDashboardSnapshot: Equatable {
             Self.formatLocalTimestamp($0, now: now, calendar: calendar, locale: locale, timeZone: timeZone)
         }
         antigravityLastUpdatedString = antigravityLastUpdated.map {
+            Self.formatLocalTimestamp($0, now: now, calendar: calendar, locale: locale, timeZone: timeZone)
+        }
+        grokLastUpdatedString = grokLastUpdated.map {
             Self.formatLocalTimestamp($0, now: now, calendar: calendar, locale: locale, timeZone: timeZone)
         }
         overallLastUpdatedString = overallLastUpdated.map {

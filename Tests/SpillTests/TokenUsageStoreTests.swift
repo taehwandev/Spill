@@ -73,7 +73,7 @@ extension TokenUsageStoreTests {
             TokenUsageDashboardToolVisibility.visibleTools(
                 hiddenTools: [.codex]
             ),
-            Set([.claude, .antigravity])
+            Set([.claude, .antigravity, .grok])
         )
         XCTAssertEqual(
             TokenUsageDashboardToolVisibility.visibleTools(
@@ -104,7 +104,7 @@ extension TokenUsageStoreTests {
     func testSupportedLocalToolKindsAlwaysIncludesAllDashboardAgents() {
         XCTAssertEqual(
             TokenMeteringToolAvailability.supportedLocalToolKinds,
-            [.codex, .claude, .antigravity]
+            [.codex, .claude, .antigravity, .grok]
         )
     }
 }
@@ -454,7 +454,7 @@ extension TokenUsageStoreTests {
     func testLocalRuntimeAdaptersIncludeActiveImporterTools() {
         XCTAssertEqual(
             TokenMeteringAdapterKit.localRuntimeAdapters.map(\.aiTool),
-            [.claude, .codex, .antigravity]
+            [.claude, .codex, .antigravity, .grok]
         )
     }
 }
@@ -1183,7 +1183,7 @@ final class TokenUsageStoreTests: XCTestCase {
         XCTAssertEqual(snapshot.totalTokens, 150)
         XCTAssertEqual(snapshot.eventCount, 1)
         XCTAssertEqual(snapshot.toolRows.map(\.title), ["Codex"])
-        XCTAssertEqual(snapshot.toolFilters.compactMap(\.tool), [.codex, .claude, .antigravity])
+        XCTAssertEqual(snapshot.toolFilters.compactMap(\.tool), [.codex, .claude, .antigravity, .grok])
 
         let unsupportedSelection = TokenUsageDashboardSnapshot(events: [codex], selectedTool: .unknown)
         XCTAssertEqual(unsupportedSelection.totalTokens, 150)
@@ -6756,7 +6756,7 @@ final class TokenUsageStoreTests: XCTestCase {
         XCTAssertTrue(prompt.contains("never stores or uploads prompts"))
         XCTAssertTrue(prompt.contains(TokenMeteringSetupInstaller.publicSetupCommand))
         XCTAssertTrue(prompt.contains("Inspect only this workflow root"))
-        XCTAssertTrue(prompt.contains("--label <codex|claude|antigravity>"))
+        XCTAssertTrue(prompt.contains("--label <codex|claude|antigravity|grok>"))
         XCTAssertTrue(prompt.contains("--task-type <safe_slug> --stage <safe_slug>"))
         XCTAssertTrue(prompt.contains("start a new session or restart any AI tool session that was already running"))
         XCTAssertTrue(prompt.contains("never prompts, commands, file paths"))

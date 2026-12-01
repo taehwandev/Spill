@@ -164,3 +164,27 @@ test("respects Codex override and Claude import while preserving unrelated hooks
   assert.deepEqual(settings.hooks.Stop.find((entry) => entry.hooks[0].command === "fixture-unrelated-hook"), unrelatedHook);
   assert.equal(settings.hooks.Stop.filter((entry) => entry.hooks.some((hook) => hook.command.includes("spill-hook.py"))).length, 1);
 });
+
+test("Grok Build is an active-importer tool: recognized label, no hook files under ~/.grok", async (t) => {
+  const home = await fixture(t);
+  await mkdir(join(home, ".grok", "hooks"), { recursive: true });
+  const report = JSON.parse(execFileSync(process.execPath, [
+    helper, "--home", home, "--apply", "--metering-only", "--include", "grok",
+    "--source-root", join(root, "Sources/Spill/Resources/adapters"),
+    "--runtime-instruction-source", join(root, "docs/token-metering/runtime-instruction.md"), "--json",
+  ], { env: { ...process.env, HOME: home }, encoding: "utf8" }));
+  assert.deepEqual(report.results.filter((row) => row.tool === "grok"), [
+    { tool: "grok", action: "active_importer_only", reason: "no_runtime_hook" },
+  ]);
+  assert.deepEqual(await readdir(join(home, ".grok", "hooks")), []);
+
+  for (const alias of ["grok", "grok-build"]) {
+    const label = JSON.parse(execFileSync(process.execPath, [
+      helper, "--home", home, "--label", alias, "--task-type", "feature", "--stage", "implement", "--json",
+    ], { env: { ...process.env, HOME: home }, encoding: "utf8" }));
+    assert.equal(label.tool, "grok");
+    assert(label.label_file.endsWith(join("label-context", "grok.json")));
+  }
+  const timeline = await readFile(join(home, "Library/Application Support/Spill/token-metering/label-context/grok-timeline.jsonl"), "utf8");
+  assert(timeline.split("\n").filter(Boolean).every((line) => JSON.parse(line).ai_tool === "grok"));
+});

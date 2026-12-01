@@ -44,7 +44,8 @@ enum LocalExecutableDetector {
             "/bin",
             "\(homeDirectory)/.local/bin",
             "\(homeDirectory)/.npm-global/bin",
-            "\(homeDirectory)/.bun/bin"
+            "\(homeDirectory)/.bun/bin",
+            "\(homeDirectory)/.grok/bin"
         ]
 
         return uniqueNonEmptyPaths(pathDirectories + defaultDirectories)

@@ -1245,7 +1245,7 @@ Rules:
   names, file names, branch names, ticket ids, user names, or private content.
 - The `ai_tool` label is additive and content-free. Missing labels from older
   local events decode as `unknown`; new hook-submitted events should include one
-  of `codex`, `claude`, `antigravity`, `openai`, or `unknown`.
+  of `codex`, `claude`, `antigravity`, `grok`, `openai`, or `unknown`.
 - `run_id` is an opaque grouping key only. Dashboard copy must not imply that it
   is a chat title, project name, or human-readable session name.
 - Human-readable session display names require a separate local alias or
@@ -1281,6 +1281,22 @@ Rules:
   those shapes, the importer must skip unsupported records or wait for an
   explicit parser update; it must not infer token counts or labels from
   content.
+- Grok Build uses a native active importer (`TokenUsageGrokImporter`) and no
+  Spill hook. Grok persists exact per-session, per-turn usage in
+  `~/.grok/sessions/<url-encoded-cwd>/<session-id>/usage.json` (`$GROK_HOME`
+  overrides `~/.grok`): `{sessionId, updatedAt, session, turns[]}` with
+  `turnNumber`, `endedAt`, `inputTokens` (includes `cachedReadTokens`, so
+  `totalTokens = inputTokens + outputTokens`), `outputTokens`,
+  `reasoningTokens`, `primaryModelId`, and per-model `modelUsage`. The importer
+  re-reads a ledger only when its size or modification time changes, emits one
+  event per turn and model with span `span_grok_` + hash(session, turn, model),
+  and re-emits that span only when Grok rewrites the counts (the store upserts
+  `grok` rows). Child sessions listed under a parent's `subagents/*/meta.json`
+  and turns a fork inherited before its `summary.json` `created_at` are
+  skipped so parent ledgers are not double counted. Cost ticks, prompts,
+  transcripts and paths are never stored. State lives in
+  `token-metering/session-state/grok-active-importer-state.json` keyed by a
+  hash of the session id.
 - Claude Code Stop hooks use a separate contract. The expected stdin payload is
   a safe object with `transcript_path`; the adapter may read exact numeric usage
   from that transcript but must not store transcript paths or transcript

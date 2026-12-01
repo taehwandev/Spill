@@ -22,7 +22,7 @@ enum TokenMeteringAdapterConnectionDiagnostics {
                 configURL: homeURL(".codex/hooks.json"),
                 scriptURL: scriptURL
             )
-        case .antigravity:
+        case .antigravity, .grok:
             return false
         case .openAI, .unknown:
             return false

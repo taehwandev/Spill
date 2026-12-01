@@ -27,6 +27,14 @@ extension TokenUsageAITool {
                     return NSColor(red: 0.18, green: 0.42, blue: 0.76, alpha: 1.0)
                 }
             })
+        case .grok:
+            return Color(nsColor: NSColor(name: nil) { appearance in
+                if appearance.name.rawValue.lowercased().contains("dark") {
+                    return NSColor(red: 0.62, green: 0.50, blue: 0.86, alpha: 1.0)
+                } else {
+                    return NSColor(red: 0.47, green: 0.36, blue: 0.72, alpha: 1.0)
+                }
+            })
         case .openAI:
             return Color(nsColor: NSColor(name: nil) { appearance in
                 if appearance.name.rawValue.lowercased().contains("dark") {
@@ -50,6 +58,8 @@ extension LocalAIToolKind {
             return TokenUsageAITool.claude.dashboardTint
         case .antigravity:
             return TokenUsageAITool.antigravity.dashboardTint
+        case .grok:
+            return TokenUsageAITool.grok.dashboardTint
         case .openAI:
             return TokenUsageAITool.openAI.dashboardTint
         }

@@ -113,7 +113,8 @@ private struct TokenMeteringAdapterStatusRow: View {
     }
 
     private var adapterStatusDetail: String {
-        if adapter.aiTool == .antigravity, status.isActive {
+        let isActiveImporter = adapter.aiTool == .antigravity || adapter.aiTool == .grok
+        if isActiveImporter, status.isActive {
             return adapter.subtitle
         }
 
@@ -121,7 +122,7 @@ private struct TokenMeteringAdapterStatusRow: View {
             return t(.adapterSetupRequired)
         }
 
-        if adapter.aiTool == .antigravity {
+        if isActiveImporter {
             return t(.adapterSetupRequired)
         }
 

@@ -80,7 +80,7 @@ extension TokenUsageStore {
         WHERE created_at >= ? AND created_at < ?
         """
         if dashboardToolsOnly {
-            sql += " AND ai_tool IN ('codex', 'claude', 'antigravity')"
+            sql += " AND ai_tool IN ('codex', 'claude', 'antigravity', 'grok')"
         }
 
         var statement: OpaquePointer?

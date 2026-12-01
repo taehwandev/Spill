@@ -9,6 +9,8 @@ extension LocalAIToolKind {
             return .claude
         case .antigravity:
             return .antigravity
+        case .grok:
+            return .grok
         case .openAI:
             return nil
         }
@@ -16,7 +18,7 @@ extension LocalAIToolKind {
 
     var isTokenDashboardAgentTool: Bool {
         switch self {
-        case .codex, .claude, .antigravity:
+        case .codex, .claude, .antigravity, .grok:
             return true
         case .openAI:
             return false
@@ -33,6 +35,8 @@ extension TokenUsageAITool {
             return .claude
         case .antigravity:
             return .antigravity
+        case .grok:
+            return .grok
         case .unknown, .openAI:
             return nil
         }

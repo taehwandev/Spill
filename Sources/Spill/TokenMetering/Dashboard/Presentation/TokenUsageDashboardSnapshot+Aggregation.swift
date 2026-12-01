@@ -5,6 +5,7 @@ extension TokenUsageDashboardSnapshot {
         var codex: Date?
         var claude: Date?
         var antigravity: Date?
+        var grok: Date?
         var overall: Date?
     }
 
@@ -24,6 +25,8 @@ extension TokenUsageDashboardSnapshot {
                 dates.claude = laterDate(dates.claude, createdAt)
             case .antigravity:
                 dates.antigravity = laterDate(dates.antigravity, createdAt)
+            case .grok:
+                dates.grok = laterDate(dates.grok, createdAt)
             default:
                 break
             }

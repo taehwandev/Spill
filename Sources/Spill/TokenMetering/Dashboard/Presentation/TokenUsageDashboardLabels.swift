@@ -15,6 +15,8 @@ extension TokenUsageAITool {
             return "Claude"
         case .antigravity:
             return "Antigravity (agy)"
+        case .grok:
+            return "Grok Build"
         case .openAI:
             return "OpenAI"
         }
@@ -27,6 +29,8 @@ extension TokenUsageAITool {
         switch self {
         case .antigravity:
             return "agy"
+        case .grok:
+            return "Grok"
         default:
             return dashboardLabel(language: language)
         }

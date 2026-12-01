@@ -39,6 +39,7 @@ const aiTools = new Set([
   "codex",
   "claude",
   "antigravity",
+  "grok",
   "openai",
 ]);
 

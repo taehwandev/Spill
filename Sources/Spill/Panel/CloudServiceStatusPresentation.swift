@@ -81,6 +81,9 @@ extension CloudServiceStatusPresentation {
             return [.claudeCode]
         case .antigravity:
             return [.antigravity]
+        case .grok:
+            // No xAI service-status source is wired yet.
+            return []
         case .openAI:
             return [.openAI]
         }
@@ -96,7 +99,7 @@ extension CloudServiceStatusPresentation {
             return [.antigravity]
         case .openAI:
             return [.openAI]
-        case .unknown:
+        case .grok, .unknown:
             return []
         }
     }

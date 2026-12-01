@@ -34,10 +34,12 @@ extension TokenUsageDashboardSnapshot {
         codexLastUpdated: Date?,
         claudeLastUpdated: Date?,
         antigravityLastUpdated: Date?,
+        grokLastUpdated: Date? = nil,
         overallLastUpdated: Date?,
         codexLastUpdatedString: String?,
         claudeLastUpdatedString: String?,
         antigravityLastUpdatedString: String?,
+        grokLastUpdatedString: String? = nil,
         overallLastUpdatedString: String?,
         comparisonTotalTokens: Int?,
         canNavigatePreviousPeriod: Bool,
@@ -72,10 +74,12 @@ extension TokenUsageDashboardSnapshot {
         self.codexLastUpdated = codexLastUpdated
         self.claudeLastUpdated = claudeLastUpdated
         self.antigravityLastUpdated = antigravityLastUpdated
+        self.grokLastUpdated = grokLastUpdated
         self.overallLastUpdated = overallLastUpdated
         self.codexLastUpdatedString = codexLastUpdatedString
         self.claudeLastUpdatedString = claudeLastUpdatedString
         self.antigravityLastUpdatedString = antigravityLastUpdatedString
+        self.grokLastUpdatedString = grokLastUpdatedString
         self.overallLastUpdatedString = overallLastUpdatedString
         self.comparisonTotalTokens = comparisonTotalTokens
         self.canNavigatePreviousPeriod = canNavigatePreviousPeriod

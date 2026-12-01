@@ -227,6 +227,8 @@ extension TokenMeteringDashboardToolTab {
             return store.snapshot.claudeLastUpdatedString
         case .antigravity:
             return store.snapshot.antigravityLastUpdatedString
+        case .grok:
+            return store.snapshot.grokLastUpdatedString
         default:
             return nil
         }

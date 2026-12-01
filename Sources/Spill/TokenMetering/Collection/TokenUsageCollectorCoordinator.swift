@@ -17,6 +17,12 @@ final class TokenUsageCollectorCoordinator: TokenUsageExternalCollecting, @unche
         TokenUsageStore,
         @escaping () -> Bool
     ) -> TokenUsageClaudeCodeImportSummary
+    // Grok Build rewrites one usage.json ledger per session; the importer
+    // re-reads only ledgers whose size or modification time changed.
+    typealias GrokImportRunner = (
+        TokenUsageStore,
+        @escaping () -> Bool
+    ) -> TokenUsageGrokImportSummary
     typealias FinalizationBoundaryHook = @Sendable () -> Void
     typealias LimitCaptureRunner = () -> Void
     typealias CancellableLimitCaptureRunner = (@escaping () -> Bool) -> Void
@@ -39,6 +45,7 @@ final class TokenUsageCollectorCoordinator: TokenUsageExternalCollecting, @unche
     private let antigravityImportRunner: AntigravityImportRunner
     private let antigravityActivityDateProvider: () -> Date?
     private let claudeCodeImportRunner: ClaudeCodeImportRunner
+    private let grokImportRunner: GrokImportRunner
     private let antigravityLookbackInterval: TimeInterval
     private let activeImporterMinimumInterval: TimeInterval
     private let now: () -> Date
@@ -57,6 +64,7 @@ final class TokenUsageCollectorCoordinator: TokenUsageExternalCollecting, @unche
     private var lastObservedAntigravityActivityAt: Date?
     private var lastAntigravityImportedEventsAt: Date?
     private var lastClaudeCodeImportAt: Date?
+    private var lastGrokImportAt: Date?
     private var lastCodexLimitCaptureAt: Date?
     private var lastClaudeLimitCaptureAt: Date?
     private var lastAntigravityLimitCaptureAt: Date?
@@ -71,6 +79,7 @@ final class TokenUsageCollectorCoordinator: TokenUsageExternalCollecting, @unche
         antigravityActivityDateProvider: (() -> Date?)? = nil,
         antigravityLookbackInterval: TimeInterval = 24 * 60 * 60,
         claudeCodeImportRunner: ClaudeCodeImportRunner? = nil,
+        grokImportRunner: GrokImportRunner? = nil,
         activeImporterMinimumInterval: TimeInterval = TokenMeteringRefreshPolicy.activeImporterMinimumInterval,
         now: @escaping () -> Date = Date.init,
         finalizationBoundaryHook: FinalizationBoundaryHook? = nil,
@@ -131,8 +140,21 @@ final class TokenUsageCollectorCoordinator: TokenUsageExternalCollecting, @unche
                 )
             }
         }
+        if let grokImportRunner {
+            self.grokImportRunner = grokImportRunner
+        } else if antigravityImportRunner != nil || claudeCodeImportRunner != nil {
+            // A caller that injects the other importers is a test harness; it
+            // must not read the real ~/.grok sessions into its store.
+            self.grokImportRunner = { _, _ in TokenUsageGrokImportSummary() }
+        } else {
+            let importer = TokenUsageGrokImporter()
+            self.grokImportRunner = { store, shouldCancel in
+                importer.importRecentSessions(into: store, shouldCancel: shouldCancel)
+            }
+        }
         let isLiveCoordinator = antigravityImportRunner == nil
             && claudeCodeImportRunner == nil
+            && grokImportRunner == nil
             && codexLimitCaptureRunner == nil
             && claudeLimitCaptureRunner == nil
             && antigravityLimitCaptureRunner == nil
@@ -226,6 +248,7 @@ extension TokenUsageCollectorCoordinator {
                 lastClaudeLimitCaptureAt = nil
             }
             if newlyEnabled.contains(.codex) { lastCodexLimitCaptureAt = nil }
+            if newlyEnabled.contains(.grok) { lastGrokImportAt = nil }
         }
     }
 }
@@ -240,7 +263,7 @@ extension TokenUsageCollectorCoordinator {
 
             // Drain app-owned queued inbox events (Stop hook writes, history imports).
             // AGY and Claude Code use native active importers that write directly to
-            // the store, so they do not produce inbox files.
+            // the store, so they do not produce inbox files. Grok Build does the same.
             drainQueuedInbox()
 
             guard !shouldStop else {
@@ -256,6 +279,13 @@ extension TokenUsageCollectorCoordinator {
             }
 
             runClaudeCodeActiveImporter()
+
+            guard !shouldStop else {
+                finishCollection()
+                return
+            }
+
+            runGrokActiveImporter()
 
             guard !shouldStop else {
                 finishCollection()
@@ -328,6 +358,18 @@ extension TokenUsageCollectorCoordinator {
             return self.shouldStop || !self.isToolEnabled(.claude)
         }
         lock.withLock { lastClaudeCodeImportAt = now() }
+    }
+
+    private func runGrokActiveImporter() {
+        guard isToolEnabled(.grok) else { return }
+        guard shouldRunImporter(lastImportAt: \.lastGrokImportAt) else {
+            return
+        }
+        _ = grokImportRunner(store) { [weak self] in
+            guard let self else { return true }
+            return self.shouldStop || !self.isToolEnabled(.grok)
+        }
+        lock.withLock { lastGrokImportAt = now() }
     }
 
     /// Reads the newest Codex rate-limit snapshots (a handful of tail reads)

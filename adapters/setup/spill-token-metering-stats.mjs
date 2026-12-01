@@ -332,6 +332,9 @@ function normalizeTool(value) {
   if (normalized === "claude-code" || normalized === "claudecode") {
     return "claude";
   }
+  if (normalized === "grok-build" || normalized === "grok-cli") {
+    return "grok";
+  }
   if (normalized === "openai-sdk") {
     return "openai";
   }

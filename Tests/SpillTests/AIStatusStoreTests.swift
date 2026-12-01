@@ -22,7 +22,7 @@ final class AIStatusStoreTests: XCTestCase {
         })
 
         store.refresh()
-        XCTAssertEqual(store.statuses.map(\.kind), [.codex, .claude, .antigravity])
+        XCTAssertEqual(store.statuses.map(\.kind), [.codex, .claude, .antigravity, .grok])
         XCTAssertTrue(store.statuses.allSatisfy { $0.value == "Ready" })
         XCTAssertEqual(store.detectedStatuses, [])
 
@@ -31,8 +31,8 @@ final class AIStatusStoreTests: XCTestCase {
         XCTAssertNil(store.statuses.first { $0.kind == .openAI })
         XCTAssertEqual(store.detectedStatuses.map(\.kind), [.codex])
         XCTAssertEqual(readKinds, [
-            [.codex, .claude, .antigravity],
-            [.codex, .claude, .antigravity],
+            [.codex, .claude, .antigravity, .grok],
+            [.codex, .claude, .antigravity, .grok],
         ])
     }
 
@@ -66,7 +66,7 @@ final class AIStatusStoreTests: XCTestCase {
 
         XCTAssertEqual(
             store.statuses.map(\.kind),
-            [.codex, .claude, .antigravity]
+            [.codex, .claude, .antigravity, .grok]
         )
         XCTAssertEqual(store.statuses[1], claudeStatus)
         XCTAssertEqual(store.detectedStatuses, [claudeStatus])

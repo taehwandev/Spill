@@ -469,6 +469,7 @@ extension TokenUsageDashboardSnapshot {
             codexLastUpdated: lastUpdated[.codex],
             claudeLastUpdated: lastUpdated[.claude],
             antigravityLastUpdated: lastUpdated[.antigravity],
+            grokLastUpdated: lastUpdated[.grok],
             overallLastUpdated: overallLastUpdated,
             codexLastUpdatedString: lastUpdated[.codex].map {
                 formatLocalTimestamp($0, now: now, calendar: calendar, locale: locale, timeZone: timeZone)
@@ -477,6 +478,9 @@ extension TokenUsageDashboardSnapshot {
                 formatLocalTimestamp($0, now: now, calendar: calendar, locale: locale, timeZone: timeZone)
             },
             antigravityLastUpdatedString: lastUpdated[.antigravity].map {
+                formatLocalTimestamp($0, now: now, calendar: calendar, locale: locale, timeZone: timeZone)
+            },
+            grokLastUpdatedString: lastUpdated[.grok].map {
                 formatLocalTimestamp($0, now: now, calendar: calendar, locale: locale, timeZone: timeZone)
             },
             overallLastUpdatedString: overallLastUpdated.map {

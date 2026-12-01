@@ -4,6 +4,7 @@ enum LocalAIToolKind: String, CaseIterable, Identifiable, Sendable {
     case codex
     case claude
     case antigravity
+    case grok
     case openAI
 
     var id: String {
@@ -18,6 +19,8 @@ enum LocalAIToolKind: String, CaseIterable, Identifiable, Sendable {
             return "Claude"
         case .antigravity:
             return "Antigravity"
+        case .grok:
+            return "Grok Build"
         case .openAI:
             return "OpenAI API"
         }
@@ -30,6 +33,8 @@ enum LocalAIToolKind: String, CaseIterable, Identifiable, Sendable {
         case .claude:
             return "terminal.fill"
         case .antigravity:
+            return "terminal.fill"
+        case .grok:
             return "terminal.fill"
         case .openAI:
             return "key.fill"
@@ -44,6 +49,8 @@ enum LocalAIToolKind: String, CaseIterable, Identifiable, Sendable {
             return ["claude"]
         case .antigravity:
             return ["agy", "antigravity", "antigravity-cli"]
+        case .grok:
+            return ["grok"]
         case .openAI:
             return []
         }
@@ -57,7 +64,7 @@ enum LocalAIToolKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .antigravity:
             return ["Antigravity", "Antigravity IDE"]
-        case .codex, .claude, .openAI:
+        case .codex, .claude, .grok, .openAI:
             return []
         }
     }
@@ -142,6 +149,8 @@ struct LocalAIToolStatus: Identifiable, Hashable, Sendable {
             return 20
         case .antigravity:
             return 30
+        case .grok:
+            return 35
         case .openAI:
             return 40
         }

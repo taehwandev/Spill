@@ -21,7 +21,7 @@ enum TokenMeteringGlobalSetup {
 
     3. At trusted workflow step boundaries, call the installed helper with the current runtime and safe reusable labels:
 
-       node "$HOME/Library/Application Support/Spill/adapters/setup/spill-token-metering-setup.mjs" --label <codex|claude|antigravity> --task-type <safe_slug> --stage <safe_slug>
+       node "$HOME/Library/Application Support/Spill/adapters/setup/spill-token-metering-setup.mjs" --label <codex|claude|antigravity|grok> --task-type <safe_slug> --stage <safe_slug>
 
     Workflow labels must come from trusted workflow metadata, never prompts, commands, file paths, logs, diffs, source content, or transcripts. Preserve existing workflow hooks and instructions, and do not install AGY lifecycle hooks. Report the files changed and the checks performed.
     """

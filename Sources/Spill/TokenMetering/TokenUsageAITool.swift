@@ -3,9 +3,10 @@ enum TokenUsageAITool: String, Codable, CaseIterable, Sendable {
     case codex
     case claude
     case antigravity
+    case grok
     case openAI = "openai"
 
-    static let dashboardTools: [Self] = [.codex, .claude, .antigravity]
+    static let dashboardTools: [Self] = [.codex, .claude, .antigravity, .grok]
 
     var isDashboardTool: Bool {
         Self.dashboardTools.contains(self)
@@ -16,6 +17,10 @@ enum TokenUsageAITool: String, Codable, CaseIterable, Sendable {
         let value = try container.decode(String.self)
         if value == "agy" {
             self = .antigravity
+            return
+        }
+        if value == "grok-build" || value == "grok-cli" {
+            self = .grok
             return
         }
         // Retired tools remain readable in historical token-only records.

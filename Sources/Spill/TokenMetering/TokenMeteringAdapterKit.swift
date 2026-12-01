@@ -86,6 +86,7 @@ enum TokenMeteringAdapterKit {
         claudeCode,
         codex,
         agy,
+        grok,
     ]
 
     static let all: [TokenMeteringAdapter] = localRuntimeAdapters + [
@@ -147,6 +148,17 @@ enum TokenMeteringAdapterKit {
     static let agy = TokenMeteringAdapter(
         aiTool: .antigravity,
         title: "Antigravity",
+        subtitle: "Active importer — no runtime hook",
+        scriptFileName: "active-importer",
+        hookConfigTemplate: nil,
+        hookConfigTarget: nil
+    )
+
+    /// Grok Build records exact per-turn usage in each session's usage.json;
+    /// the app's native importer reads it, so there is no Spill hook.
+    static let grok = TokenMeteringAdapter(
+        aiTool: .grok,
+        title: "Grok Build",
         subtitle: "Active importer — no runtime hook",
         scriptFileName: "active-importer",
         hookConfigTemplate: nil,
