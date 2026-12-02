@@ -15,12 +15,20 @@ struct TokenMeteringDashboardFilterBar: View {
 
 extension TokenMeteringDashboardFilterBar {
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Tool tabs split the column evenly, so two or three tools fill
-            // the row instead of leaving a gap. All keeps a compact fixed
-            // width because it carries no limit line.
-            EqualToolTabsLayout(spacing: 8) {
-                ForEach(store.snapshot.toolFilters) { filter in
+        VStack(alignment: .leading, spacing: 8) {
+            // All is a compact pill with the overall totals above the cards,
+            // so the AI tool cards get the full width for their limit columns.
+            // The cards form a balanced grid: 2x2 at the default window width,
+            // one row once every card can keep its minimum width.
+            if let allFilter = store.snapshot.toolFilters.first(where: { $0.tool == nil }) {
+                allToolsRow(allFilter)
+            }
+
+            ResponsiveToolTabsLayout(
+                spacing: 8,
+                minimumToolTabWidth: Self.minimumToolTabWidth
+            ) {
+                ForEach(store.snapshot.toolFilters.filter { $0.tool != nil }) { filter in
                     TokenMeteringDashboardToolTab(
                         filter: filter,
                         store: store,
@@ -31,7 +39,6 @@ extension TokenMeteringDashboardFilterBar {
                         selectedControlAccentHighlight: selectedControlAccentHighlight,
                         limitsPresentation: limitsPresentation
                     )
-                    .layoutValue(key: FixedToolTabWidth.self, value: filter.tool == nil ? Self.allTabWidth : nil)
                 }
             }
             .accessibilityElement(children: .contain)
@@ -48,50 +55,63 @@ extension TokenMeteringDashboardFilterBar {
         .padding(.vertical, 12)
     }
 
-    private static let allTabWidth: CGFloat = 138
+    /// Wide enough for three limit columns ("Fable Weekly / 87% left /
+    /// Fri 09:00"), which keeps four tools at 2x2 in the default window and
+    /// lets them spread to one row only when each card keeps this width.
+    static let minimumToolTabWidth: CGFloat = 280
 }
 
-/// One row of tool tabs: a tab tagged with `FixedToolTabWidth` keeps that
-/// width and every other tab gets an exactly equal share of the rest. An
-/// `HStack` cannot promise that — it hands extra room to whichever tab has
-/// the widest fixed-size content, so a tab with two limit gauges squeezed its
-/// neighbour's share badge. Every tab takes the row's tallest height.
-private struct EqualToolTabsLayout: Layout {
-    var spacing: CGFloat
+extension TokenMeteringDashboardFilterBar {
+    private func allToolsRow(_ filter: TokenUsageDashboardToolFilter) -> some View {
+        let isSelected = store.selectedTool == nil
+        let isHovered = hoveredPeriodID == Self.allToolsHoverID
+        return HStack(spacing: 8) {
+            Button {
+                store.setSelectedTool(nil)
+            } label: {
+                Text(filter.title)
+                    .font(.system(size: 10, weight: .bold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundStyle(isSelected ? selectedControlAccent : .primary)
+                    .padding(.horizontal, 10)
+                    .frame(height: 24)
+                    .background(
+                        isSelected
+                            ? selectedControlAccent.opacity(0.12)
+                            : Color.primary.opacity(isHovered ? 0.06 : 0.03),
+                        in: Capsule(style: .continuous)
+                    )
+                    .overlay {
+                        Capsule(style: .continuous)
+                            .stroke(
+                                isSelected
+                                    ? selectedControlAccent.opacity(0.26)
+                                    : Color.primary.opacity(isHovered ? 0.10 : 0.05),
+                                lineWidth: 0.5
+                            )
+                    }
+                    .contentShape(Capsule(style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .focusEffectDisabled()
+            .onHover { hovering in
+                hoveredPeriodID = hovering ? Self.allToolsHoverID : nil
+            }
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width }
-        let widths = columnWidths(totalWidth: width, subviews: subviews)
-        let height = zip(subviews, widths)
-            .map { subview, width in subview.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
-            .max() ?? 0
-        return CGSize(width: width, height: height)
-    }
+            Text(filter.detail)
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX
-        for (subview, width) in zip(subviews, columnWidths(totalWidth: bounds.width, subviews: subviews)) {
-            subview.place(
-                at: CGPoint(x: x, y: bounds.minY),
-                anchor: .topLeading,
-                proposal: ProposedViewSize(width: width, height: bounds.height)
-            )
-            x += width + spacing
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 4)
     }
 
-    private func columnWidths(totalWidth: CGFloat, subviews: Subviews) -> [CGFloat] {
-        guard !subviews.isEmpty else { return [] }
-        let fixed = subviews.map { $0[FixedToolTabWidth.self] }
-        let flexibleCount = fixed.filter { $0 == nil }.count
-        let available = totalWidth - spacing * CGFloat(subviews.count - 1) - fixed.compactMap { $0 }.reduce(0, +)
-        let share = flexibleCount > 0 ? max(0, available / CGFloat(flexibleCount)) : 0
-        return fixed.map { $0 ?? share }
-    }
-}
-
-private struct FixedToolTabWidth: LayoutValueKey {
-    static let defaultValue: CGFloat? = nil
+    private static let allToolsHoverID = "filter:tool:all"
 }
 
 extension TokenMeteringDashboardFilterBar {

@@ -42,6 +42,8 @@ enum TokenMeteringTextKey: String {
     case limitsWindowReset
     case limitsWindowClosedUnread
     case limitsNoReading
+    case limitsNoData
+    case limitsWindowWeekly
     case limitsSourceEstimated
     case limitsSourceExact
     case copied
@@ -390,6 +392,21 @@ extension TokenMeteringL10n {
 
     static func limitsPercentLeft(_ percent: String, language: TokenMeteringLanguage = .current()) -> String {
         localizedFormat("format.limits_percent_left", language: language, percent)
+    }
+
+    /// "5-hour" / "5시간": the spelled-out window name a limit column leads with.
+    static func limitsWindowName(
+        count: Int,
+        unit: TokenMeteringLimitWindowUnit,
+        language: TokenMeteringLanguage = .current()
+    ) -> String {
+        localizedFormat("format.limits_window_\(unit.rawValue)", language: language, String(count))
+    }
+
+    /// "58.4% of total" / "전체의 58.4%": a tool's share, worded so it cannot
+    /// be mistaken for a remaining-limit percentage.
+    static func toolShareOfTotal(_ share: String, language: TokenMeteringLanguage = .current()) -> String {
+        localizedFormat("format.tool_share_of_total", language: language, share)
     }
 
     static func limitsResetsAt(_ time: String, language: TokenMeteringLanguage = .current()) -> String {

@@ -510,8 +510,8 @@ final class TokenUsageLimitTests: XCTestCase {
         }
 
         // The model-scoped weekly only ever arrives with the on-demand cache,
-        // so it lags by however long ago usage was last fetched. It sits behind
-        // `+1` and must not make the two live gauges look three days old.
+        // so it lags by however long ago usage was last fetched. It takes the
+        // third column and must not make the two live gauges look three days old.
         let group = try XCTUnwrap(TokenMeteringDashboardLimitsPresentation(
             snapshots: [
                 claude("session_5h", "5-hour", 8, 300, ageHours: 0),
@@ -522,14 +522,14 @@ final class TokenUsageLimitTests: XCTestCase {
             language: .english
         ).toolGroups.first { $0.tool == .claude })
 
-        XCTAssertEqual(group.gauges.map(\.limitKey), ["session_5h", "week_all"])
-        XCTAssertEqual(group.extraCount, 1)
-        for gauge in group.gauges {
+        XCTAssertEqual(group.gauges.map(\.limitKey), ["session_5h", "week_all", "weekly_scoped_fable"])
+        XCTAssertEqual(group.extraCount, 0)
+        for gauge in group.gauges where gauge.limitKey != "weekly_scoped_fable" {
             XCTAssertNil(TokenMeteringDashboardLimitsPresentation.ageLabel(for: gauge, at: now, language: .english))
             XCTAssertFalse(TokenMeteringDashboardLimitsPresentation.outlivesWindow(gauge, at: now))
         }
-        // The older model-scoped weekly stays behind +1 and cannot affect
-        // the displayed gauges' age or tint.
+        // Age is marked per column: only the older model-scoped weekly
+        // carries it, never the live gauges beside it.
         let overflow = try XCTUnwrap(group.snapshots.first { $0.limitKey == "weekly_scoped_fable" })
         XCTAssertNotNil(TokenMeteringDashboardLimitsPresentation.ageLabel(
             for: overflow, at: now, language: .english
@@ -929,17 +929,17 @@ final class TokenUsageLimitTests: XCTestCase {
         XCTAssertFalse(strip.contains("fiveHourWindowMinutes"))
         XCTAssertFalse(strip.contains("weeklyWindowMinutes"))
         XCTAssertTrue(strip.contains("Dictionary(grouping: windowed) { $0.windowMinutes ?? 0 }"))
-        // A count of limits is only meaningful beside a value. With no gauges
-        // the empty reason already stands for every one of them, so the `+n`
-        // count lives only in the branch that draws gauges.
+        // Limits are spelled out in columns, never squeezed behind a `+n`
+        // count the reader has to open to understand.
         let tabLimits = try String(
             contentsOf: root.appendingPathComponent(
                 "Sources/Spill/TokenMetering/Dashboard/Navigation/TokenMeteringDashboardToolTabLimits.swift"
             ),
             encoding: .utf8
         )
-        XCTAssertTrue(tabLimits.contains("if group.extraCount > 0 && !group.gauges.isEmpty {"))
-        XCTAssertTrue(tabLimits.contains(#"Text("+\(group.extraCount)")"#))
+        XCTAssertFalse(tabLimits.contains(#"Text("+\(group.extraCount)")"#))
+        XCTAssertTrue(tabLimits.contains("presentation.columnValue(for: gauge)"))
+        XCTAssertTrue(tabLimits.contains("presentation.columnReset(for: gauge, now: now)"))
     }
 
     func testClaudeCaptureReadsExactCachedUtilization() {
@@ -1141,15 +1141,29 @@ final class TokenUsageLimitTests: XCTestCase {
             ["codex:daily"]
         )
 
-        // Only two slots exist; the third window falls behind +n.
-        let three = [
+        // Three slots exist; a fourth window stays in the detail popover.
+        let four = [
             gauge("a", "5-hour", 10, 300),
             gauge("b", "Daily", 10, 1_440),
             gauge("c", "Weekly", 10, 10_080),
+            gauge("d", "Monthly", 10, 43_200),
         ]
         XCTAssertEqual(
-            TokenMeteringDashboardLimitsPresentation.slotGauges(in: three).map(\.limitKey),
-            ["a", "b"]
+            TokenMeteringDashboardLimitsPresentation.slotGauges(in: four).map(\.limitKey),
+            ["a", "b", "c"]
+        )
+
+        // A free slot goes to a scoped limit sharing a window, tightest first,
+        // and columns stay ordered by window with the general limit leading.
+        let scoped = [
+            gauge("weekly_scoped_opus", "Opus", 70, 10_080),
+            gauge("weekly_scoped_sonnet", "Sonnet", 20, 10_080),
+            gauge("week_all", "Weekly", 35, 10_080),
+            gauge("session_5h", "5-hour", 13, 300),
+        ]
+        XCTAssertEqual(
+            TokenMeteringDashboardLimitsPresentation.slotGauges(in: scoped).map(\.limitKey),
+            ["session_5h", "week_all", "weekly_scoped_opus"]
         )
 
         // A gauge with no window length never takes a slot.
@@ -1185,6 +1199,58 @@ final class TokenUsageLimitTests: XCTestCase {
         )
         XCTAssertFalse(codex[0].isScopedVariant)
         XCTAssertTrue(codex[1].isScopedVariant)
+    }
+
+    func testCardColumnsSpellOutWindowRemainingAndAbsoluteReset() {
+        let now = Date()
+        let strip = TokenMeteringDashboardLimitsPresentation(snapshots: [], language: .korean)
+        func gauge(_ key: String, _ label: String, used: Double?, minutes: Int?, resetIn: TimeInterval?,
+                   source: TokenUsageLimitSnapshot.Source = .serverExact) -> TokenUsageLimitSnapshot {
+            TokenUsageLimitSnapshot(
+                aiTool: .claude, limitKey: key, label: label, usedPercent: used,
+                remainingCredits: nil, windowMinutes: minutes,
+                resetsAt: resetIn.map { now.addingTimeInterval($0) },
+                capturedAt: now, source: source
+            )
+        }
+
+        let session = gauge("session_5h", "5-hour", used: 13, minutes: 300, resetIn: 60)
+        XCTAssertEqual(strip.columnTitle(for: session), "5시간")
+        // "left" is spelled out so it cannot be read as usage or as the share.
+        XCTAssertEqual(strip.columnValue(for: session), "87% 남음")
+
+        let scoped = gauge("weekly_scoped_opus", "Opus", used: 76, minutes: 10_080, resetIn: 3 * 86_400)
+        XCTAssertEqual(strip.columnTitle(for: scoped), "Opus 주간")
+        XCTAssertEqual(strip.columnValue(for: scoped), "24% 남음")
+        // Within the week the reset reads as weekday and time, not a date.
+        XCTAssertEqual(
+            strip.columnReset(for: scoped, now: now),
+            TokenUsageLimitSnapshot.weekdayTimeFormatter.string(from: now.addingTimeInterval(3 * 86_400))
+        )
+
+        let estimated = gauge("session_5h", "5-hour", used: 28, minutes: 300, resetIn: nil, source: .estimated)
+        XCTAssertEqual(strip.columnValue(for: estimated), "~72% 남음")
+        XCTAssertNil(strip.columnReset(for: estimated, now: now))
+
+        // A reset already in the past has nothing left to announce.
+        let passed = gauge("week_all", "Weekly", used: 10, minutes: 10_080, resetIn: -60)
+        XCTAssertNil(strip.columnReset(for: passed, now: now))
+
+        XCTAssertEqual(
+            TokenMeteringDashboardLimitsPresentation.remainingSeverityColor(
+                for: gauge("a", "5-hour", used: 96, minutes: 300, resetIn: nil)
+            ),
+            .red
+        )
+        XCTAssertEqual(
+            TokenMeteringDashboardLimitsPresentation.remainingSeverityColor(
+                for: gauge("b", "5-hour", used: 85, minutes: 300, resetIn: nil)
+            ),
+            .orange
+        )
+        XCTAssertNil(TokenMeteringDashboardLimitsPresentation.remainingSeverityColor(for: session))
+        XCTAssertEqual(TokenMeteringL10n.toolShareOfTotal("58.4%", language: .korean), "전체의 58.4%")
+        XCTAssertEqual(TokenMeteringL10n.toolShareOfTotal("58.4%", language: .english), "58.4% of total")
     }
 
     func testChipTextRendersTheValueSourceAndResetAUserActuallyReads() throws {
@@ -1257,6 +1323,12 @@ final class TokenUsageLimitTests: XCTestCase {
     }
 
     func testWindowAndAgeLabelsAreDerivedFromTheNumbers() {
+        XCTAssertEqual(TokenMeteringDashboardLimitsPresentation.windowName(windowMinutes: 300, language: .english), "5-hour")
+        XCTAssertEqual(TokenMeteringDashboardLimitsPresentation.windowName(windowMinutes: 300, language: .korean), "5시간")
+        XCTAssertEqual(TokenMeteringDashboardLimitsPresentation.windowName(windowMinutes: 10_080, language: .korean), "주간")
+        XCTAssertEqual(TokenMeteringDashboardLimitsPresentation.windowName(windowMinutes: 1_440, language: .english), "1-day")
+        XCTAssertEqual(TokenMeteringDashboardLimitsPresentation.windowName(windowMinutes: 20_160, language: .japanese), "2週間")
+        XCTAssertNil(TokenMeteringDashboardLimitsPresentation.windowName(windowMinutes: nil, language: .english))
         XCTAssertEqual(TokenMeteringDashboardLimitsPresentation.slotLabel(windowMinutes: 300), "5h")
         XCTAssertEqual(TokenMeteringDashboardLimitsPresentation.slotLabel(windowMinutes: 10_080), "Wk")
         XCTAssertEqual(TokenMeteringDashboardLimitsPresentation.slotLabel(windowMinutes: 1_440), "1d")

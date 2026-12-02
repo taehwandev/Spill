@@ -53,8 +53,10 @@ extension TokenMeteringDashboardLimitsPresentation {
             : .limitsNoReading
     }
 
-    /// How many gauges fit in one chip before the rest fall behind `+n`.
-    static let slotCount = 2
+    /// How many limit columns a tool card spells out. Three covers a session
+    /// window, the weekly window, and one model-scoped weekly side by side;
+    /// anything past that stays in the detail popover.
+    static let slotCount = 3
     /// Below this, "as of" is noise; above it, the reading's age is part of
     /// what the number means.
     static let staleThreshold: TimeInterval = 30 * 60
@@ -152,9 +154,22 @@ extension TokenMeteringDashboardLimitsPresentation {
             .filter { $0.remainingPercent != nil && $0.windowMinutes != nil }
             .sorted { $0.limitKey < $1.limitKey }
         let byWindow = Dictionary(grouping: windowed) { $0.windowMinutes ?? 0 }
-        return byWindow.keys.sorted()
+        var picked = byWindow.keys.sorted()
             .prefix(slotCount)
             .compactMap { representative(of: byWindow[$0] ?? []) }
+        // Slots a distinct window leaves free go to limits that share a
+        // window (a model-scoped weekly beside the general weekly), tightest
+        // first, so the card shows them instead of hiding them behind a count.
+        let pickedKeys = Set(picked.map(\.limitKey))
+        let extras = windowed
+            .filter { !pickedKeys.contains($0.limitKey) }
+            .sorted { ($0.remainingPercent ?? 100, $0.limitKey) < ($1.remainingPercent ?? 100, $1.limitKey) }
+        picked.append(contentsOf: extras.prefix(max(0, slotCount - picked.count)))
+        // Columns read by window, general limit before its scoped variants.
+        return picked.sorted {
+            ($0.windowMinutes ?? 0, $0.isScopedVariant ? 1 : 0, $0.limitKey)
+                < ($1.windowMinutes ?? 0, $1.isScopedVariant ? 1 : 0, $1.limitKey)
+        }
     }
 
     /// When several limits share a window — a general weekly beside
