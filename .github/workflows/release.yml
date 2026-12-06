@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       release_count:
-        description: "Per-week release count. Version becomes two-digit ISO-year.ISO-week.count, for example 26.20.1"
+        description: "Per-week release count, starting at 0. Version becomes two-digit ISO-year.ISO-week.count, for example 26.20.0"
         required: false
-        default: "1"
+        default: "0"
         type: string
       draft:
         description: "Create the GitHub Release as a draft"
@@ -61,9 +61,9 @@ jobs:
             tag="$GITHUB_REF_NAME"
             version="${tag#v}"
           else
-            release_count="${MANUAL_RELEASE_COUNT:-1}"
-            if ! [[ "$release_count" =~ ^[1-9][0-9]*$ ]]; then
-              echo "release_count must be a positive integer." >&2
+            release_count="${MANUAL_RELEASE_COUNT:-0}"
+            if ! [[ "$release_count" =~ ^(0|[1-9][0-9]*)$ ]]; then
+              echo "release_count must be a non-negative integer." >&2
               exit 2
             fi
 
@@ -74,7 +74,7 @@ jobs:
           fi
 
           if ! [[ "$version" =~ $version_pattern ]]; then
-            echo "Release version must use ISO-year.ISO-week.count, for example 26.20.1." >&2
+            echo "Release version must use ISO-year.ISO-week.count, for example 26.20.0." >&2
             exit 2
           fi
 

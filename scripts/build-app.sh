@@ -34,7 +34,7 @@ canonical_build_number() {
         echo "$1"
     fi
 }
-DEFAULT_VERSION="$(date -u +%g.%V.1)"
+DEFAULT_VERSION="$(date -u +%g.%V.0)"
 VERSION="${SPILL_VERSION:-$DEFAULT_VERSION}"
 BUILD_NUMBER="${SPILL_BUILD:-$(canonical_build_number "$VERSION")}"
 SIGN_IDENTITY="${SPILL_SIGN_IDENTITY:--}"

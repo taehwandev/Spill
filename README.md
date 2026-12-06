@@ -154,7 +154,7 @@ Keychain item so macOS should not ask for separate authorization for each secret
 
 This writes:
 
-- `.build/release-artifacts/Spill-26.20.1-macos.dmg`
+- `.build/release-artifacts/Spill-26.20.0-macos.dmg`
 - `.build/release-artifacts/Spill-macos.dmg`
 - `.build/release-artifacts/update.json`
 - `.build/release-artifacts/checksums.txt`
@@ -217,8 +217,8 @@ APPLE_NOTARYTOOL_API_ISSUER=00000000-0000-0000-0000-000000000000 \
 ```
 
 Release versions use `ISO-year.ISO-week.release-count` with a two-digit ISO
-year, such as `26.20.1`; four-digit years such as `2026.20.1` remain accepted.
-The default local version is the current ISO year/week with release count `1`.
+year, such as `26.20.0`; four-digit years such as `2026.20.0` remain accepted.
+The release count starts at `0` each week (`26.20.0`, then `26.20.1`, ...), and the default local version is the current ISO year/week with release count `0`.
 `SPILL_BUILD` (`CFBundleVersion`) defaults to the same version on the four-digit
 year, so `SPILL_VERSION=26.21.2` uses build `2026.21.2` unless overridden.
 Installed apps compare that build number to find Sparkle updates, so it must
@@ -230,8 +230,8 @@ keep growing past the last four-digit release (`2026.42.0`). Use `SPILL_VERSION`
 Push a version tag to create or update a GitHub Release:
 
 ```bash
-git tag -a v26.20.1 -m "Release 26.20.1"
-git push origin v26.20.1
+git tag -a v26.20.0 -m "Release 26.20.0"
+git push origin v26.20.0
 ```
 
 The `Release` workflow builds the macOS app, runs the package script, verifies the
