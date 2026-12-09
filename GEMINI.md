@@ -1,12 +1,4 @@
-<!-- BEGIN MANAGED TAO AGENT OS POINTER -->
-## Moru Core Pointer
-
-Read this repository's `AGENTS.md` first. It contains the active shared
-Moru Core routing block and repo-local priority rules. Keep this file thin:
-only runtime-specific notes should live here, and shared workflow or skill
-guidance must route through `AGENTS.md`.
-
-<!-- END MANAGED TAO AGENT OS POINTER -->
+@AGENTS.md
 
 # Gemini Instructions
 
@@ -21,13 +13,6 @@ When running Moru Core workflow, preflight, or finish commands from
 Antigravity/AGY, use `SPILL_AI_TOOL=antigravity` or rely on the user-level
 environment installed by Spill token metering setup. This keeps safe workflow
 labels in Antigravity's label context instead of Codex's label context.
-
-For multi-step work, use the active `AGENTS.md` start hook shape:
-
-```bash
-TAO_ROOT="${TAO_HOME:-$HOME/git/moru-core}"
-SPILL_AI_TOOL=antigravity python3 "${TAO_ROOT}/scripts/agent-hook.py" start --project "$(pwd)" --rules "${TAO_ROOT}" --command <command> --request "<USER_REQUEST>"
-```
 
 When the user explicitly asks Antigravity/AGY for `spill`, Spill status, token
 usage status, or a local metering summary, run the read-only local stats helper
