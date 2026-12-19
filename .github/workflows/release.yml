@@ -304,6 +304,7 @@ jobs:
             "$appcast_input_dir"
 
           cp "$appcast_input_dir/appcast.xml" "$artifacts_dir/appcast.xml"
+          ./scripts/append-legacy-appcast-items.sh "$artifacts_dir/appcast.xml"
 
           (
             cd "$artifacts_dir"

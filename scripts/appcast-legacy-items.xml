@@ -1,0 +1,10 @@
+        <item>
+            <title>26.50.0</title>
+            <pubDate>Sun, 06 Dec 2026 08:01:30 +0000</pubDate>
+            <sparkle:fullReleaseNotesLink>https://github.com/taehwandev/Spill/releases/tag/v26.50.0</sparkle:fullReleaseNotesLink>
+            <sparkle:version>2026.50.0</sparkle:version>
+            <sparkle:shortVersionString>26.50.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/taehwandev/Spill/releases/download/v26.50.0/Spill-macos.dmg" length="15181931" type="application/octet-stream" sparkle:edSignature="aCFj94eh7Byrh55FUglMHrL3XeSPvitArYpJsRPZ1oND9ihUkKBQ5j8yV7CG4NfXqUVGo6j3CyA6J9+1Fn9dDQ=="/>
+        </item>

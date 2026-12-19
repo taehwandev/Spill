@@ -2,6 +2,8 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=release-config.sh
+source "$ROOT_DIR/scripts/release-config.sh"
 # Release versions may use a two-digit ISO year (26.43.1). CFBundleVersion keeps the
 # four-digit year (2026.43.1) because installed apps compare it to find updates.
 canonical_build_number() {
@@ -89,13 +91,14 @@ if [[ -n "$SPARKLE_PRIVATE_KEY_FILE" ]]; then
         "$APPCAST_ARCHIVE_DIR"
 
     cp "$APPCAST_ARCHIVE_DIR/appcast.xml" "$APPCAST_PATH"
+    "$ROOT_DIR/scripts/append-legacy-appcast-items.sh" "$APPCAST_PATH"
 fi
 
 {
     echo "{"
     echo "  \"latestVersion\": \"$VERSION\","
     echo "  \"build\": \"$BUILD_NUMBER\","
-    echo "  \"minimumMacOS\": \"14.0\","
+    echo "  \"minimumMacOS\": \"$MINIMUM_MACOS\","
     echo "  \"downloadURL\": \"$DOWNLOAD_BASE_URL/Spill-macos.dmg\","
     echo "  \"releaseNotesURL\": \"$RELEASE_NOTES_URL\","
     echo "  \"publishedAt\": \"$PUBLISHED_AT\""

@@ -10,6 +10,10 @@ if [[ "${SPILL_SKIP_ENV_LOCAL:-0}" != "1" && -f "$ROOT_DIR/.env.local" ]]; then
     set +a
 fi
 
+# Sourced after .env.local so a local env file cannot change the minimum macOS.
+# shellcheck source=release-config.sh
+source "$ROOT_DIR/scripts/release-config.sh"
+
 APP_DIR="$ROOT_DIR/.build/Spill.app"
 CONTENTS_DIR="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
@@ -373,7 +377,7 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key>
-    <string>14.0</string>
+    <string>$MINIMUM_MACOS</string>
     <key>LSUIElement</key>
     <true/>
     <key>NSHighResolutionCapable</key>
@@ -435,7 +439,7 @@ cat > "$HELPER_CONTENTS_DIR/Info.plist" <<PLIST
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key>
-    <string>14.0</string>
+    <string>$MINIMUM_MACOS</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>

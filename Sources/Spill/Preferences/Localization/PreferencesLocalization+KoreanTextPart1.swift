@@ -60,6 +60,6 @@ extension PreferencesL10n {
             .updateInsideApp: "버전 %@을 사용할 수 있습니다. 앱에서 업데이트하세요.",
             .updateWithInstaller: "버전 %@을 사용할 수 있습니다. 서명된 설치 패키지를 열어 업데이트하세요.",
             .updateWithCommandOrDMG: "버전 %@을 사용할 수 있습니다. 터미널 명령을 복사하거나 DMG를 다운로드하세요.",
-            .unsupportedVersion: "버전 %@은 macOS %@ 이상이 필요합니다.",
+            .unsupportedVersion: "버전 %@은 macOS %@ 이상인 맥이 필요해요.",
     ]
 }

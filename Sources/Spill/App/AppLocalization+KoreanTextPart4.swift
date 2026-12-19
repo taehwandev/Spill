@@ -16,7 +16,7 @@ extension AppL10n {
             .inAppUpdateReady: "앱 내 업데이트 준비됨",
             .signedInstallerPackage: "서명된 설치 패키지",
             .manualInstaller: "수동 설치 프로그램",
-            .versionNeedsMacOS: "버전 %@은 macOS %@ 필요",
+            .versionNeedsMacOS: "버전 %@은 macOS %@ 이상인 맥이 필요해요.",
             .updateHTTPFailedFormat: "업데이트 매니페스트 요청이 HTTP %d로 실패했습니다.",
             .invalidLatestVersionFormat: "업데이트 매니페스트의 최신 버전이 올바르지 않습니다: %@.",
             .invalidMacOSVersionFormat: "업데이트 매니페스트의 macOS 버전이 올바르지 않습니다: %@.",

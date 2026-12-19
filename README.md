@@ -47,7 +47,7 @@ Existing macOS permission grants are left unchanged when upgrading.
 
 ## Requirements
 
-- macOS 14 or newer
+- macOS 26 or newer (macOS 14–25 stays on [26.50.0](https://github.com/taehwandev/Spill/releases/tag/v26.50.0))
 - Xcode 26 or newer, or a compatible Swift toolchain
 
 ## Run
