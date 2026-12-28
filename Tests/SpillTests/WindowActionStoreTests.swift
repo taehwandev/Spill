@@ -1,3 +1,4 @@
+import ApplicationServices
 import CoreGraphics
 import XCTest
 @testable import Spill
@@ -11,7 +12,7 @@ final class WindowActionStoreTests: XCTestCase {
             isAccessibilityTrusted: { true }
         )
 
-        XCTAssertEqual(controller.focusedWindowFrameCallCount, 0)
+        XCTAssertEqual(controller.focusedWindowCallCount, 0)
         XCTAssertEqual(controller.performCallCount, 0)
     }
 
@@ -24,7 +25,7 @@ final class WindowActionStoreTests: XCTestCase {
 
         store.refresh()
 
-        XCTAssertEqual(controller.focusedWindowFrameCallCount, 0)
+        XCTAssertEqual(controller.focusedWindowCallCount, 0)
         XCTAssertTrue(store.actions.allSatisfy { action in
             if case .permissionRequired("Accessibility") = action.state {
                 return true
@@ -36,7 +37,7 @@ final class WindowActionStoreTests: XCTestCase {
 
     func testRefreshReadsFocusedWindowOnlyWhenAccessibilityIsTrusted() {
         let controller = FakeFocusedWindowController()
-        controller.focusedFrame = CGRect(x: 10, y: 10, width: 400, height: 300)
+        controller.window = AXUIElementCreateApplication(1001)
         let store = WindowActionStore(
             controller: controller,
             isAccessibilityTrusted: { true }
@@ -44,8 +45,32 @@ final class WindowActionStoreTests: XCTestCase {
 
         store.refresh()
 
-        XCTAssertEqual(controller.focusedWindowFrameCallCount, 1)
+        XCTAssertEqual(controller.focusedWindowCallCount, 1)
         XCTAssertEqual(store.actions.first { $0.kind == .window(.leftHalf) }?.state, .enabled)
+    }
+
+    func testRestoreIsEnabledOnlyForTheFocusedWindowWithSavedFrames() {
+        let controller = FakeFocusedWindowController()
+        controller.window = AXUIElementCreateApplication(1001)
+        let store = WindowActionStore(
+            controller: controller,
+            isAccessibilityTrusted: { true }
+        )
+        func restoreState() -> SpillActionState? {
+            store.actions.first { $0.kind == .window(.restore) }?.state
+        }
+
+        store.refresh()
+        _ = store.perform(.leftHalf)
+        XCTAssertEqual(restoreState(), .enabled)
+
+        controller.window = AXUIElementCreateApplication(1002)
+        store.refresh()
+        XCTAssertEqual(restoreState(), .disabled(reason: "No saved frame"))
+
+        controller.window = AXUIElementCreateApplication(1001)
+        store.refresh()
+        XCTAssertEqual(restoreState(), .enabled)
     }
 
     func testPerformSkipsControllerWhenAccessibilityIsUntrusted() {
@@ -59,26 +84,26 @@ final class WindowActionStoreTests: XCTestCase {
 
         XCTAssertEqual(result, .permissionRequired("Accessibility"))
         XCTAssertEqual(controller.performCallCount, 0)
-        XCTAssertEqual(controller.focusedWindowFrameCallCount, 0)
+        XCTAssertEqual(controller.focusedWindowCallCount, 0)
     }
 }
 
 @MainActor
 private final class FakeFocusedWindowController: FocusedWindowControlling {
-    var focusedFrame: CGRect?
-    var focusedWindowFrameCallCount = 0
+    var window: AXUIElement?
+    var focusedWindowCallCount = 0
     var performCallCount = 0
     var performResult: SpillActionResult = .success
 
-    func focusedWindowFrame() -> CGRect? {
-        focusedWindowFrameCallCount += 1
-        return focusedFrame
+    func focusedWindow() -> AXUIElement? {
+        focusedWindowCallCount += 1
+        return window
     }
 
     func perform(_ kind: WindowActionKind, restoreHistory: inout WindowFrameRestoreHistory) -> SpillActionResult {
         performCallCount += 1
-        if performResult == .success {
-            restoreHistory.record(CGRect(x: 10, y: 10, width: 400, height: 300))
+        if performResult == .success, let window {
+            restoreHistory.record(CGRect(x: 10, y: 10, width: 400, height: 300), for: window)
         }
 
         return performResult

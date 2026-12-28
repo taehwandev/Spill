@@ -244,41 +244,9 @@ private enum VerticalPlacement {
     case bottom
 }
 
-struct WindowFrameRestoreHistory: Equatable, Sendable {
-    private(set) var frames: [CGRect] = []
-    private let maxDepth: Int
-
-    init(maxDepth: Int = 20) {
-        self.maxDepth = max(1, maxDepth)
-    }
-
-    var canRestore: Bool {
-        frames.isEmpty == false
-    }
-
-    var nextRestoreFrame: CGRect? {
-        frames.last
-    }
-
-    mutating func record(_ frame: CGRect) {
-        frames.append(frame)
-        if frames.count > maxDepth {
-            frames.removeFirst(frames.count - maxDepth)
-        }
-    }
-
-    mutating func confirmRestore() {
-        _ = frames.popLast()
-    }
-
-    mutating func rollbackLatestRecord() {
-        _ = frames.popLast()
-    }
-}
-
 @MainActor
 protocol FocusedWindowControlling: AnyObject {
-    func focusedWindowFrame() -> CGRect?
+    func focusedWindow() -> AXUIElement?
     func perform(_ kind: WindowActionKind, restoreHistory: inout WindowFrameRestoreHistory) -> SpillActionResult
 }
 
@@ -308,10 +276,11 @@ final class WindowActionStore: ObservableObject {
 
     func refresh() {
         let isTrusted = isAccessibilityTrusted()
+        let focusedWindow = isTrusted ? controller.focusedWindow() : nil
         actions = Self.makeActions(
             isTrusted: isTrusted,
-            hasFocusedWindow: isTrusted ? controller.focusedWindowFrame() != nil : false,
-            canRestore: restoreHistory.canRestore,
+            hasFocusedWindow: focusedWindow != nil,
+            canRestore: focusedWindow.map { restoreHistory.canRestore($0) } ?? false,
             canMoveBetweenDisplays: NSScreen.screens.count > 1
         )
     }
@@ -401,21 +370,12 @@ final class WindowActionStore: ObservableObject {
 final class FocusedWindowController: FocusedWindowControlling {
     private let reader = AXElementReader()
 
-    func focusedWindowFrame() -> CGRect? {
-        guard let window = focusedWindowElement() else {
-            return nil
-        }
-
-        let frame = reader.frame(of: window)
-        return frame.isUsableWindowFrame ? frame : nil
-    }
-
     func perform(_ kind: WindowActionKind, restoreHistory: inout WindowFrameRestoreHistory) -> SpillActionResult {
         guard AccessibilityPermission.isTrusted else {
             return .permissionRequired("Accessibility")
         }
 
-        guard let window = focusedWindowElement() else {
+        guard let window = focusedWindow() else {
             return .unavailable
         }
 
@@ -428,7 +388,7 @@ final class FocusedWindowController: FocusedWindowControlling {
             windowFrame: currentFrame,
             visibleFrames: NSScreen.screens.map(\.cgCoordinateVisibleFrame)
         )
-        let restoreFrame = kind == .restore ? restoreHistory.nextRestoreFrame : nil
+        let restoreFrame = kind == .restore ? restoreHistory.nextRestoreFrame(for: window) : nil
         guard let targetFrame = WindowFramePlanner.targetFrame(
             for: kind,
             snapshot: snapshot,
@@ -437,25 +397,17 @@ final class FocusedWindowController: FocusedWindowControlling {
             return .unavailable
         }
 
-        if kind != .restore {
-            restoreHistory.record(currentFrame)
-        }
+        let moved = restoreHistory.move(
+            window,
+            from: currentFrame,
+            to: targetFrame,
+            isRestore: kind == .restore
+        ) { reader.setFrame($0, of: window) }
 
-        guard reader.setFrame(targetFrame, of: window) else {
-            if kind != .restore {
-                restoreHistory.rollbackLatestRecord()
-            }
-            return .failed(message: "Could not move window")
-        }
-
-        if kind == .restore {
-            restoreHistory.confirmRestore()
-        }
-
-        return .success
+        return moved ? .success : .failed(message: "Could not move window")
     }
 
-    private func focusedWindowElement() -> AXUIElement? {
+    func focusedWindow() -> AXUIElement? {
         guard let application = NSWorkspace.shared.frontmostApplication else {
             return nil
         }

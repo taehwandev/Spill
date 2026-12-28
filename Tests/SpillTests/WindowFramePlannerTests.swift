@@ -295,38 +295,4 @@ final class WindowFramePlannerTests: XCTestCase {
             )
         )
     }
-
-    func testRestoreHistoryPopsFramesSequentially() {
-        var history = WindowFrameRestoreHistory(maxDepth: 3)
-        let originalFrame = CGRect(x: 120, y: 160, width: 640, height: 480)
-        let secondFrame = CGRect(x: 0, y: 0, width: 720, height: 900)
-
-        history.record(originalFrame)
-        history.record(secondFrame)
-
-        XCTAssertTrue(history.canRestore)
-        XCTAssertEqual(history.nextRestoreFrame, secondFrame)
-
-        history.confirmRestore()
-
-        XCTAssertEqual(history.nextRestoreFrame, originalFrame)
-
-        history.confirmRestore()
-
-        XCTAssertFalse(history.canRestore)
-        XCTAssertNil(history.nextRestoreFrame)
-    }
-
-    func testRestoreHistoryCapsStoredFrames() {
-        var history = WindowFrameRestoreHistory(maxDepth: 2)
-        let firstFrame = CGRect(x: 0, y: 0, width: 100, height: 100)
-        let secondFrame = CGRect(x: 100, y: 0, width: 100, height: 100)
-        let thirdFrame = CGRect(x: 200, y: 0, width: 100, height: 100)
-
-        history.record(firstFrame)
-        history.record(secondFrame)
-        history.record(thirdFrame)
-
-        XCTAssertEqual(history.frames, [secondFrame, thirdFrame])
-    }
 }

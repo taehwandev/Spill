@@ -39,6 +39,9 @@ Requirements:
   invokes window movement or explicitly opens its permission setup.
 - Opening the panel or refreshing system/AI values must not request permission.
 - Keep UI to one compact row.
+- Restore returns only the focused window to its own previous frame, and is
+  unavailable when that window has no saved frame.
+- A move that leaves the window where it already is adds no restore step.
 
 Acceptance:
 
