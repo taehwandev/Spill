@@ -541,58 +541,24 @@ extension AppDelegate {
     }
 
     private func observeHotKeySettings() {
-        settings.$hotKeyEnabled
-            .dropFirst()
-            .sink { [weak self] _ in
-                SpillTelemetry.shared.track("preference_changed", props: ["name": "hot_key_enabled"])
-                self?.configureHotKey()
-            }
-            .store(in: &cancellables)
-
-        settings.$windowActionShortcutKeys
-            .dropFirst()
-            .sink { [weak self] _ in
-                SpillTelemetry.shared.track("preference_changed", props: ["name": "window_action_shortcuts"])
-                self?.configureHotKey()
-            }
-            .store(in: &cancellables)
+        HotKeySettingsObservation.observe(settings: settings) { [weak self] name in
+            SpillTelemetry.shared.track("preference_changed", props: ["name": name])
+            self?.configureHotKey()
+        }
+            .forEach { $0.store(in: &cancellables) }
     }
 }
 
 extension AppDelegate {
     private func observeMenuBarItemSettings() {
-        settings.$enabledMenuBarStatusItems
-            .dropFirst()
-            .sink { [weak self] _ in
-                SpillTelemetry.shared.track("preference_changed", props: ["name": "menu_bar_status_items"])
-                self?.statusItemController?.refresh()
+        MenuBarItemSettingsObservation.observe(settings: settings) { [weak self] name in
+            SpillTelemetry.shared.track("preference_changed", props: ["name": name])
+            self?.statusItemController?.refresh()
+            if name == "menu_bar_status_items" {
                 self?.configureStatusRefreshLoop()
             }
-            .store(in: &cancellables)
-
-        settings.$sleepGuardShowsRemainingInMenuBar
-            .dropFirst()
-            .sink { [weak self] _ in
-                SpillTelemetry.shared.track("preference_changed", props: ["name": "sleep_guard_menu_bar_remaining"])
-                self?.statusItemController?.refresh()
-            }
-            .store(in: &cancellables)
-
-        settings.$sleepGuardDefaultDuration
-            .dropFirst()
-            .sink { [weak self] _ in
-                SpillTelemetry.shared.track("preference_changed", props: ["name": "sleep_guard_default_duration"])
-                self?.statusItemController?.refresh()
-            }
-            .store(in: &cancellables)
-
-        settings.$sleepGuardKeepsDisplayAwake
-            .dropFirst()
-            .sink { [weak self] _ in
-                SpillTelemetry.shared.track("preference_changed", props: ["name": "sleep_guard_keep_display_awake"])
-                self?.statusItemController?.refresh()
-            }
-            .store(in: &cancellables)
+        }
+            .forEach { $0.store(in: &cancellables) }
     }
 }
 

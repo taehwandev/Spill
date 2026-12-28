@@ -1607,6 +1607,37 @@ Rules:
 - Admin routes must render only after the server-provided viewer role confirms
   `admin`.
 
+### ARD-006C: Settings Change Delivery And Per-Window Restore
+
+Decision:
+
+`@Published` publishes in `willSet`, so app-shell subscribers that re-read
+`SpillSettings` receive changes on `RunLoop.main`. `HotKeySettingsObservation`
+and `MenuBarItemSettingsObservation` own those subscriptions, following
+`MenuBarAppearanceObservation`.
+
+`WindowFrameRestoreHistory` keeps frames per window, matched with `CFEqual`.
+Each window keeps at most 20 frames and at most 32 windows are retained; the
+least recently moved window is evicted first, which bounds entries left by
+closed windows. A move whose target is within 2 pt of the current frame records
+nothing, and a failed move restores the previous history. Restore availability
+follows the focused window at the time the window actions refresh. History stays
+in memory only.
+
+Settings impact (delivery fix for the hotkey, window shortcut, menu bar status
+item, and Sleep Guard preferences):
+
+- Persistence owner: `SpillSettings`; keys, defaults, and migration unchanged.
+- Reading processes: the main app only for these subscriptions.
+- Propagation: existing in-process `@Published` publishers, delivered on
+  `RunLoop.main`. No new IPC, notification, timer, polling, or network path.
+- Refresh and latency: next main run loop turn, without restart or reopen.
+- Affected: Preferences (writer), global hotkey registration, and Spill's status
+  items, including the clock-adjacent AI glance visibility and Sleep Guard state.
+- Not applicable: compact Spill Panel content, separate AI dashboard, web
+  dashboard, Private Usage Upload, sync payloads, and agent summaries; they gain
+  no new reader and no stored or synced data changes.
+
 ### ARD-007: Distribution Model
 
 Decision:
