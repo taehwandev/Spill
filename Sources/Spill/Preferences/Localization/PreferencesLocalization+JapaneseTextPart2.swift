@@ -3,12 +3,12 @@ import Foundation
 extension PreferencesL10n {
     static let preferencesJapaneseTextPart2: [PreferencesTextKey: String] = [
             .newerThanVersion: "%@ より新しいバージョン",
-            .accessibilityActive: "アクセシビリティ有効",
+            .accessibilityActive: "ウインドウ操作の権限は有効",
             .accessibilityNeeded: "ウインドウ操作の権限は無効",
             .on: "オン",
             .off: "オフ",
             .openPanel: "パネルを開く",
-            .accessibilityPermissionDetail: "他のアプリのウインドウを移動・サイズ変更する場合のみ、アクセシビリティ権限が必要です。Spill の他の機能は権限なしで使えます。",
+            .accessibilityPermissionDetail: "他のアプリのウインドウを移動・サイズ変更する場合のみ、アクセシビリティ権限（macOS 27.3 以降では「システムとアプリの保護の上書き」）が必要です。27.3 以降の macOS はより広いアクセス範囲について警告しますが、Spill はこの権限をウインドウの位置とサイズの読み取りと変更にのみ使用します。Spill の他の機能は権限なしで使えます。",
             .accessibilityPermissionRelaunch: "システム設定で権限を付与した後も無効と表示される場合は Spill を再起動してください。",
             .requestAccess: "アクセスを要求",
             .systemSettings: "システム設定",

@@ -3,12 +3,12 @@ import Foundation
 extension PreferencesL10n {
     static let preferencesKoreanTextPart2: [PreferencesTextKey: String] = [
             .newerThanVersion: "%@보다 최신 버전",
-            .accessibilityActive: "손쉬운 사용 활성",
+            .accessibilityActive: "창 제어 권한 켜짐",
             .accessibilityNeeded: "창 제어 권한 꺼짐",
             .on: "켬",
             .off: "끔",
             .openPanel: "패널 열기",
-            .accessibilityPermissionDetail: "창 관리에서 다른 앱의 창을 이동하고 크기를 조절할 때만 손쉬운 사용 권한이 필요합니다. 나머지 Spill 기능은 권한 없이 사용할 수 있습니다.",
+            .accessibilityPermissionDetail: "창 관리에서 다른 앱의 창을 이동하고 크기를 조절할 때만 손쉬운 사용 권한(macOS 27.3 이상에서는 ‘시스템 및 앱 보호 기능 오버라이드’)이 필요합니다. 27.3 이상에서 macOS는 훨씬 넓은 접근 범위를 경고하지만, Spill은 이 권한을 창의 위치와 크기를 읽고 바꾸는 데만 사용합니다. 나머지 Spill 기능은 권한 없이 사용할 수 있습니다.",
             .accessibilityPermissionRelaunch: "시스템 설정에서 권한을 부여한 뒤에도 비활성으로 표시되면 Spill을 다시 실행하세요.",
             .requestAccess: "권한 요청",
             .systemSettings: "시스템 설정",

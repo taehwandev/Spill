@@ -3,12 +3,12 @@ import Foundation
 extension PreferencesL10n {
     static let preferencesEnglishTextPart2: [PreferencesTextKey: String] = [
             .newerThanVersion: "newer than %@",
-            .accessibilityActive: "Accessibility Active",
+            .accessibilityActive: "Window access enabled",
             .accessibilityNeeded: "Window access not enabled",
             .on: "ON",
             .off: "OFF",
             .openPanel: "Open Panel",
-            .accessibilityPermissionDetail: "Window management needs Accessibility permission to move and resize other apps’ windows. Other Spill features work without it.",
+            .accessibilityPermissionDetail: "Window management needs Accessibility permission, called System & App Protection Override on macOS 27.3 or later, only to move and resize other apps’ windows. On 27.3 or later, macOS warns of much broader access, but Spill uses this permission only to read and change window position and size. Other Spill features work without it.",
             .accessibilityPermissionRelaunch: "After granting permission in System Settings, relaunch Spill if it still shows as inactive.",
             .requestAccess: "Request Access",
             .systemSettings: "System Settings",

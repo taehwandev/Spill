@@ -26,7 +26,8 @@ This repository currently contains an MVP shell:
 - Caffeine with configurable default duration and an opt-in never-ending duration
 
 Spill does not scan, invoke, or pin other apps’ menu bar icons. This applies on
-all supported macOS versions. Accessibility is needed only for optional window
+all supported macOS versions. Accessibility (System & App Protection Override on
+macOS 27.3 or later) is needed only for optional window
 controls; the panel, AI usage, system metrics, and Caffeine work without it.
 
 ## Hosted web portal
@@ -41,8 +42,9 @@ server-side Supabase/RLS relay boundary.
 ## macOS permissions
 
 Spill uses public AppKit and SwiftUI APIs for its own status items and panel.
-Window controls use Accessibility only after you choose to use them. Spill does
-not request Screen Recording permission or scan other apps' menu bar items.
+Window controls use Accessibility (System & App Protection Override on macOS 27.3
+or later) only after you choose to use them. Spill does not request Screen
+Recording permission or scan other apps' menu bar items.
 Existing macOS permission grants are left unchanged when upgrading.
 
 ## Requirements
