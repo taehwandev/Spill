@@ -16,11 +16,18 @@ struct PanelStatusPreferencesSection: View {
 
             panelStatusPreview
 
-            Toggle("GPU", isOn: Binding(
-                get: { settings.isStatusModuleEnabled(.gpu) },
-                set: { settings.setStatusModule(.gpu, enabled: $0) }
-            ))
-            .toggleStyle(.switch)
+            HStack {
+                Text("GPU")
+                    .font(.callout)
+                Spacer()
+                Toggle("GPU", isOn: Binding(
+                    get: { settings.isStatusModuleEnabled(.gpu) },
+                    set: { settings.setStatusModule(.gpu, enabled: $0) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
 
             // Status value bold
             HStack {
@@ -30,6 +37,7 @@ struct PanelStatusPreferencesSection: View {
                 Toggle(t(.statusValueBold), isOn: $settings.panelStatusValueBold)
                     .labelsHidden()
                     .toggleStyle(.switch)
+                    .controlSize(.small)
             }
 
             // Font design

@@ -55,6 +55,44 @@ final class PreferencesWindowControllerTests: XCTestCase {
         XCTAssertTrue(windowController.contains("window?.contentView = nil"))
         XCTAssertTrue(windowController.contains("languageObservation?.cancel()"))
         XCTAssertTrue(windowController.contains("appearanceObservation?.cancel()"))
+        XCTAssertTrue(windowController.contains("window.contentMinSize = minimumSize"))
+        XCTAssertTrue(windowController.contains("hostingView.sizingOptions = .minSize"))
+    }
+
+    func testPreferencesSupportsResizingSingleLayerCardsUnifiedSwitchesAndLiveLanguage() throws {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let preferencesView = try source(at: "Sources/Spill/Preferences/PreferencesView.swift", root: root)
+        let generalSection = try source(at: "Sources/Spill/Preferences/General/GeneralPreferencesSection.swift", root: root)
+        let updateSection = try source(at: "Sources/Spill/Preferences/General/UpdatePreferencesSection.swift", root: root)
+        let autoUpdateView = try source(at: "Sources/Spill/Preferences/General/AutomaticUpdatePreferencesView.swift", root: root)
+        let windowMgmtSection = try source(at: "Sources/Spill/Preferences/WindowManagement/WindowManagementPreferencesSection.swift", root: root)
+        let accessibilitySection = try source(at: "Sources/Spill/Preferences/WindowManagement/AccessibilityPreferencesSection.swift", root: root)
+        let powerSection = try source(at: "Sources/Spill/Preferences/StatusCaffeine/PowerPreferencesSection.swift", root: root)
+        let tokenMeteringSection = try source(at: "Sources/Spill/Preferences/TokenMetering/TokenMeteringPreferencesSection.swift", root: root)
+        let aiVisibilitySection = try source(at: "Sources/Spill/Preferences/TokenMetering/Sections/TokenMeteringAIToolVisibilitySection.swift", root: root)
+
+        // Resizable preferences layout
+        XCTAssertFalse(preferencesView.contains(".frame(width: 720, height: 560)"))
+        XCTAssertTrue(preferencesView.contains("minWidth: 640"))
+        XCTAssertTrue(preferencesView.contains("maxWidth: .infinity"))
+
+        // Single-layer cards in Token Metering tab
+        XCTAssertFalse(preferencesView.contains("PreferenceCard(title: t(.tokenMetering)"))
+        XCTAssertTrue(tokenMeteringSection.contains("PreferenceCard("))
+        XCTAssertFalse(aiVisibilitySection.contains("tokenMeteringOptionBackground"))
+
+        // Unified switch toggles across preferences sections
+        XCTAssertTrue(generalSection.contains(".toggleStyle(.switch)"))
+        XCTAssertTrue(autoUpdateView.contains(".toggleStyle(.switch)"))
+        XCTAssertTrue(windowMgmtSection.contains(".toggleStyle(.switch)"))
+        XCTAssertTrue(powerSection.contains(".toggleStyle(.switch)"))
+
+        // Immediate language propagation without default persisted fallback
+        XCTAssertTrue(generalSection.contains("UpdatePreferencesSection(store: updateStore, language: language)"))
+        XCTAssertTrue(updateSection.contains("PreferencesL10n.text(key, appLanguage: language)"))
+        XCTAssertTrue(autoUpdateView.contains("PreferencesL10n.text(key, appLanguage: language)"))
+        XCTAssertTrue(windowMgmtSection.contains("language: language"))
+        XCTAssertTrue(accessibilitySection.contains("PreferencesL10n.text(key, appLanguage: language)"))
     }
 
     private func source(at relativePath: String, root: URL) throws -> String {

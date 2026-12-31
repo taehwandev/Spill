@@ -45,13 +45,6 @@ struct TokenMeteringSetupSection: View {
                 copyToClipboardAction: copyToClipboardAction
             )
         }
-        .padding(10)
-        .background(tokenMeteringOptionBackground)
-    }
-
-    private var tokenMeteringOptionBackground: some View {
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(Color(NSColor.controlBackgroundColor).opacity(0.35))
     }
 
     private func t(_ key: TokenMeteringTextKey) -> String {

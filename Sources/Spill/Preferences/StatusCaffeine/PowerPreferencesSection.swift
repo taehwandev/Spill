@@ -17,17 +17,31 @@ struct PowerPreferencesSection: View {
             }
             .pickerStyle(.menu)
 
-            Toggle(t(.keepDisplayAwakeDuringCaffeine), isOn: $settings.sleepGuardKeepsDisplayAwake)
+            switchRow(t(.keepDisplayAwakeDuringCaffeine), isOn: $settings.sleepGuardKeepsDisplayAwake)
 
-            Toggle(t(.showRemainingTimeInClockArea), isOn: $settings.sleepGuardShowsRemainingInMenuBar)
+            switchRow(t(.showRemainingTimeInClockArea), isOn: $settings.sleepGuardShowsRemainingInMenuBar)
 
-            Toggle(t(.warningShowNeverDuration), isOn: $settings.sleepGuardAllowsIndefinite)
+            switchRow(t(.warningShowNeverDuration), isOn: $settings.sleepGuardAllowsIndefinite)
 
             if settings.sleepGuardAllowsIndefinite {
                 Text(t(.neverCaffeineWarning))
                     .font(.footnote)
                     .foregroundStyle(.orange)
             }
+        }
+    }
+
+    private func switchRow(_ title: String, isOn: Binding<Bool>) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Text(title)
+                .font(.system(size: 13, weight: .medium))
+
+            Spacer(minLength: 8)
+
+            Toggle(title, isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
         }
     }
 }

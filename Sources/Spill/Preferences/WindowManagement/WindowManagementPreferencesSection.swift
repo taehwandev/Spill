@@ -8,19 +8,30 @@ struct WindowManagementPreferencesSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             PreferenceCard(title: t(.permissionsAndDiagnostics), symbolName: "lock.shield.fill", iconColor: .green) {
-                AccessibilityPreferencesSection(accessibilityTrusted: $accessibilityTrusted)
+                AccessibilityPreferencesSection(
+                    accessibilityTrusted: $accessibilityTrusted,
+                    language: language
+                )
             }
 
             PreferenceCard(title: t(.globalShortcut), symbolName: "keyboard", iconColor: .indigo) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Toggle(t(.keyboardShortcut), isOn: $settings.hotKeyEnabled)
-                        .font(.system(size: 13, weight: .medium))
+                    HStack(alignment: .center, spacing: 12) {
+                        Text(t(.keyboardShortcut))
+                            .font(.system(size: 13, weight: .medium))
+
+                        Spacer(minLength: 8)
+
+                        Toggle(t(.keyboardShortcut), isOn: $settings.hotKeyEnabled)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                    }
 
                     if settings.hotKeyEnabled {
                         Text("\(WindowActionShortcutModifier.standard.title) + Space")
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(.secondary)
-                            .padding(.leading, 20)
                     }
                 }
             }

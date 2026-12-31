@@ -39,7 +39,7 @@ struct PrivateUsageUploadPreferencesSection: View {
                 webConnectionPrompt
             }
 
-            Toggle(isOn: $settings.privateUsageUploadEnabled) {
+            HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(t(.privateUsageUploadToggleTitle))
                         .font(.system(size: 12, weight: .bold))
@@ -47,8 +47,14 @@ struct PrivateUsageUploadPreferencesSection: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
+
+                Spacer(minLength: 8)
+
+                Toggle(t(.privateUsageUploadToggleTitle), isOn: $settings.privateUsageUploadEnabled)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
             }
-            .toggleStyle(.switch)
             .disabled(!status.isConnected)
 
             PreferencesSyncLegalLinksView(language: preferencesLanguage)
@@ -70,8 +76,6 @@ struct PrivateUsageUploadPreferencesSection: View {
                 statusMessage(errorMessage, systemImage: "exclamationmark.triangle.fill", color: .orange)
             }
         }
-        .padding(10)
-        .background(tokenMeteringOptionBackground)
     }
 }
 
@@ -131,11 +135,6 @@ private extension PrivateUsageUploadPreferencesSection {
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(color)
             .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var tokenMeteringOptionBackground: some View {
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(Color(NSColor.controlBackgroundColor).opacity(0.35))
     }
 
     private func t(_ key: TokenMeteringTextKey) -> String {

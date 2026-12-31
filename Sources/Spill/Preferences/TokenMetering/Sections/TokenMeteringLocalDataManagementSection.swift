@@ -79,8 +79,6 @@ struct TokenMeteringLocalDataManagementSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(10)
-        .background(tokenMeteringOptionBackground)
         .onAppear {
             refreshLocalDataPreview()
         }
@@ -117,11 +115,6 @@ struct TokenMeteringLocalDataManagementSection: View {
 }
 
 private extension TokenMeteringLocalDataManagementSection {
-    private var tokenMeteringOptionBackground: some View {
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(Color(NSColor.controlBackgroundColor).opacity(0.35))
-    }
-
     private func refreshLocalDataPreview() {
         let preview = makeAllLocalDataPreview()
         localDataPreview = preview

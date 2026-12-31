@@ -83,9 +83,12 @@ extension PreferencesWindowController {
         window.isReleasedWhenClosed = false
         window.isRestorable = false
         window.minSize = minimumSize
+        window.contentMinSize = minimumSize
         window.collectionBehavior = [.moveToActiveSpace]
         window.setFrameAutosaveName(autosaveName)
-        window.contentView = NSHostingView(rootView: contentView)
+        let hostingView = NSHostingView(rootView: contentView)
+        hostingView.sizingOptions = .minSize
+        window.contentView = hostingView
         window.delegate = self
         self.window = window
         languageObservation = settings.$appLanguage.sink { [weak self] appLanguage in

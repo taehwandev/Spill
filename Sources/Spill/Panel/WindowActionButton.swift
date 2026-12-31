@@ -33,7 +33,7 @@ struct WindowActionButton: View {
                 Spacer(minLength: 0)
             }
             .foregroundStyle(foregroundColor)
-            .frame(width: 76, height: 46)
+            .frame(width: 76, height: 44)
             .background(
                 backgroundColor,
                 in: RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.tile, style: .continuous)

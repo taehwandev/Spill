@@ -109,19 +109,12 @@ struct TokenUsageHistoryImportSection: View {
                 .foregroundStyle(.secondary)
             }
         }
-        .padding(10)
-        .background(tokenMeteringOptionBackground)
     }
 }
 
 private extension TokenUsageHistoryImportSection {
     func t(_ key: TokenMeteringTextKey) -> String {
         TokenMeteringL10n.text(key, language: language)
-    }
-
-    private var tokenMeteringOptionBackground: some View {
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(Color(NSColor.controlBackgroundColor).opacity(0.35))
     }
 
     private var availableSnapshots: [TokenUsageHistoryImportToolSnapshot] {

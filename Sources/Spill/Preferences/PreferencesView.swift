@@ -53,7 +53,14 @@ struct PreferencesView: View {
             )
         }
         .background(VisualEffectView(material: .sidebar, blendingMode: .withinWindow)) // Frosted Glass Window Base
-        .frame(width: 720, height: 560)
+        .frame(
+            minWidth: 640,
+            idealWidth: 720,
+            maxWidth: .infinity,
+            minHeight: 480,
+            idealHeight: 560,
+            maxHeight: .infinity
+        )
         .onAppear {
             refreshPermissionState()
         }
@@ -80,16 +87,14 @@ private extension PreferencesView {
                 language: settings.appLanguage
             )
         case .tokenMetering:
-            PreferenceCard(title: t(.tokenMetering), symbolName: tab.symbolName, iconColor: .teal) {
-                TokenMeteringPreferencesSection(
-                    settings: settings,
-                    tokenUsageStore: tokenUsageStore,
-                    tokenHistoryImportCoordinator: tokenHistoryImportCoordinator,
-                    aiStatusStore: aiStatusStore,
-                    openDashboardAction: openTokenDashboardAction,
-                    preparePrivateUsageUploadAction: preparePrivateUsageUploadAction
-                )
-            }
+            TokenMeteringPreferencesSection(
+                settings: settings,
+                tokenUsageStore: tokenUsageStore,
+                tokenHistoryImportCoordinator: tokenHistoryImportCoordinator,
+                aiStatusStore: aiStatusStore,
+                openDashboardAction: openTokenDashboardAction,
+                preparePrivateUsageUploadAction: preparePrivateUsageUploadAction
+            )
         case .windowManagement:
             WindowManagementPreferencesSection(
                 settings: settings,

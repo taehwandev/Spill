@@ -2,10 +2,11 @@ import SwiftUI
 
 struct UpdatePreferencesSection: View {
     @ObservedObject var store: UpdateCheckStore
+    let language: SpillAppLanguage
     @State private var didCopyInstallCommand = false
 
     private func t(_ key: PreferencesTextKey) -> String {
-        PreferencesL10n.text(key)
+        PreferencesL10n.text(key, appLanguage: language)
     }
 
     var body: some View {
@@ -25,7 +26,7 @@ struct UpdatePreferencesSection: View {
 
             if let updater = store.automaticUpdater, updater.isAvailable {
                 Divider()
-                AutomaticUpdatePreferencesView(updater: updater)
+                AutomaticUpdatePreferencesView(updater: updater, language: language)
             }
 
             if showsManualFallbackActions {
@@ -105,7 +106,10 @@ private extension UpdatePreferencesSection {
                 .lineLimit(2)
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(
+                    Color.primary.opacity(0.05),
+                    in: RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.control, style: .continuous)
+                )
         }
     }
 
@@ -121,7 +125,10 @@ private extension UpdatePreferencesSection {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         case .upToDate(_, let latestVersion):
-            Label(PreferencesL10n.upToDate(version: latestVersion), systemImage: "checkmark.circle.fill")
+            Label(
+                PreferencesL10n.upToDate(version: latestVersion, appLanguage: language),
+                systemImage: "checkmark.circle.fill"
+            )
                 .font(.footnote)
                 .foregroundStyle(.green)
         case .available(let update):
@@ -132,7 +139,8 @@ private extension UpdatePreferencesSection {
             Label(
                 PreferencesL10n.unsupportedVersion(
                     version: update.latestVersion,
-                    requirement: update.minimumMacOS ?? PreferencesL10n.newerThanVersion(currentMacOS)
+                    requirement: update.minimumMacOS ?? PreferencesL10n.newerThanVersion(currentMacOS, appLanguage: language),
+                    appLanguage: language
                 ),
                 systemImage: "exclamationmark.triangle.fill"
             )
@@ -185,14 +193,26 @@ private extension UpdatePreferencesSection {
 
     private func availableUpdateMessage(for update: AvailableUpdate) -> String {
         if store.usesInAppUpdater {
-            return PreferencesL10n.availableUpdateMessage(version: update.latestVersion, key: .updateInsideApp)
+            return PreferencesL10n.availableUpdateMessage(
+                version: update.latestVersion,
+                key: .updateInsideApp,
+                appLanguage: language
+            )
         }
 
         if update.usesInstallerPackage {
-            return PreferencesL10n.availableUpdateMessage(version: update.latestVersion, key: .updateWithInstaller)
+            return PreferencesL10n.availableUpdateMessage(
+                version: update.latestVersion,
+                key: .updateWithInstaller,
+                appLanguage: language
+            )
         }
 
-        return PreferencesL10n.availableUpdateMessage(version: update.latestVersion, key: .updateWithCommandOrDMG)
+        return PreferencesL10n.availableUpdateMessage(
+            version: update.latestVersion,
+            key: .updateWithCommandOrDMG,
+            appLanguage: language
+        )
     }
 
     private func availableUpdateSymbolName(for update: AvailableUpdate) -> String {

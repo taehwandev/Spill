@@ -32,10 +32,19 @@ struct GeneralPreferencesSection: View {
 private extension GeneralPreferencesSection {
     private var launchSettingsCard: some View {
         Group {
-            VStack(alignment: .leading, spacing: 10) {
-                Toggle(t(.launchAtLogin), isOn: launchAtLoginBinding)
-                    .disabled(!LoginItemController.isAvailable)
-                    .font(.system(size: 13, weight: .medium))
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .center, spacing: 12) {
+                    Text(t(.launchAtLogin))
+                        .font(.system(size: 13, weight: .medium))
+
+                    Spacer(minLength: 8)
+
+                    Toggle(t(.launchAtLogin), isOn: launchAtLoginBinding)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                }
+                .disabled(!LoginItemController.isAvailable)
 
                 if !LoginItemController.isAvailable {
                     Text(t(.launchAtLoginUnavailable))
@@ -70,7 +79,7 @@ private extension GeneralPreferencesSection {
                     .frame(width: 150)
                 }
 
-                Text(PreferencesL10n.languageDetail(settings.appLanguage, appLanguage: settings.appLanguage))
+                Text(PreferencesL10n.languageDetail(settings.appLanguage, appLanguage: language))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
             }
@@ -104,7 +113,7 @@ private extension GeneralPreferencesSection {
 
     private var updatesCard: some View {
         PreferenceCard(title: t(.updates), symbolName: "arrow.down.circle.fill", iconColor: .orange) {
-            UpdatePreferencesSection(store: updateStore)
+            UpdatePreferencesSection(store: updateStore, language: language)
         }
     }
 }

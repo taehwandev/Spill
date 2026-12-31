@@ -47,8 +47,8 @@ struct TokenMeteringPreferencesSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(t(.preferencesTitle))
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(.primary)
@@ -60,27 +60,63 @@ struct TokenMeteringPreferencesSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            localSyncAndDisplaySettingsSection
-            aiToolVisibilitySection
+            PreferenceCard(
+                title: t(.localSyncStatusTitle),
+                symbolName: "slider.horizontal.3",
+                iconColor: .blue
+            ) {
+                localSyncAndDisplaySettingsSection
+            }
 
-            DisclosureGroup(t(.step1Title)) {
-                TokenMeteringSetupSection(
-                    setupActionStore: setupActionStore,
-                    installedTools: installedTokenTools,
-                    language: currentLanguage,
-                    copiedTarget: copiedTarget,
-                    adapterStatuses: adapterStatuses,
-                    copyToClipboardAction: copyToClipboard
-                )
-                historyImportSection
+            PreferenceCard(
+                title: t(.aiToolVisibilityTitle),
+                symbolName: "power",
+                iconColor: .teal
+            ) {
+                aiToolVisibilitySection
+            }
+
+            PreferenceCard(
+                title: t(.step1Title),
+                symbolName: "wand.and.stars",
+                iconColor: .teal
+            ) {
+                DisclosureGroup(t(.step1Title)) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        TokenMeteringSetupSection(
+                            setupActionStore: setupActionStore,
+                            installedTools: installedTokenTools,
+                            language: currentLanguage,
+                            copiedTarget: copiedTarget,
+                            adapterStatuses: adapterStatuses,
+                            copyToClipboardAction: copyToClipboard
+                        )
+                        Divider()
+                        historyImportSection
+                    }
+                    .padding(.top, 8)
+                }
             }
 
             if PrivateUsageUploadFeatureAvailability.isEnabledInCurrentBuild {
-                privateUsageUploadSection
+                PreferenceCard(
+                    title: t(.privateUsageUploadTitle),
+                    symbolName: "lock.shield.fill",
+                    iconColor: .indigo
+                ) {
+                    privateUsageUploadSection
+                }
             }
 
-            DisclosureGroup(t(.privacyBoundary)) {
-                privacyBoundarySection
+            PreferenceCard(
+                title: t(.privacyBoundary),
+                symbolName: "lock.shield.fill",
+                iconColor: .indigo
+            ) {
+                DisclosureGroup(t(.privacyBoundary)) {
+                    privacyBoundarySection
+                        .padding(.top, 8)
+                }
             }
         }
         .onAppear {

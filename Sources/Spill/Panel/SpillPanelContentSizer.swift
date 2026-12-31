@@ -1,7 +1,7 @@
 import AppKit
 
 enum SpillPanelContentSizer {
-    private static let verticalPadding: CGFloat = 16
+    private static let verticalPadding: CGFloat = 12
     private static let topLevelSpacing: CGFloat = 8
     private static let dividerBlockHeight: CGFloat = 6
     private static let headerHeight: CGFloat = 28
@@ -14,7 +14,7 @@ enum SpillPanelContentSizer {
     private static let tokenMeteringHeight: CGFloat = 66
     private static let statusRowHeight: CGFloat = 48
     private static let statusRowSpacing: CGFloat = 5
-    private static let windowActionHeight: CGFloat = 46
+    private static let windowActionHeight: CGFloat = 44
     private static let windowActionSpacing: CGFloat = 5
 }
 

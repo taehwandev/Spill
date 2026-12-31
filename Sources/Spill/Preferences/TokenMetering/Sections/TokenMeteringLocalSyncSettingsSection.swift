@@ -9,18 +9,7 @@ struct TokenMeteringLocalSyncSettingsSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            TokenMeteringOptionHeader(
-                title: t(.localSyncStatusTitle),
-                state: t(.defaultState),
-                systemImage: "slider.horizontal.3",
-                tint: .blue
-            )
-
-            usageInputScopeRow
-        }
-        .padding(10)
-        .background(tokenMeteringOptionBackground)
+        usageInputScopeRow
     }
 
     private var usageInputScopeRow: some View {
@@ -52,10 +41,5 @@ struct TokenMeteringLocalSyncSettingsSection: View {
             .frame(width: 140)
             .accessibilityLabel(t(.usageInputScopeTitle))
         }
-    }
-
-    private var tokenMeteringOptionBackground: some View {
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(Color(NSColor.controlBackgroundColor).opacity(0.35))
     }
 }

@@ -9,28 +9,24 @@ struct TokenMeteringAIToolVisibilitySection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            TokenMeteringOptionHeader(
-                title: t(.aiToolVisibilityTitle),
-                state: t(.aiToolVisibilityState),
-                systemImage: "power",
-                tint: .teal
-            )
+        let kinds = TokenMeteringToolAvailability.supportedLocalToolKinds
 
+        VStack(alignment: .leading, spacing: 12) {
             Text(t(.aiToolVisibilityDetail))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
 
-            VStack(spacing: 8) {
-                ForEach(TokenMeteringToolAvailability.supportedLocalToolKinds, id: \.self) { kind in
+            VStack(spacing: 0) {
+                ForEach(Array(kinds.enumerated()), id: \.element) { index, kind in
+                    if index > 0 {
+                        Divider()
+                    }
                     visibilityRow(for: kind)
                 }
             }
         }
-        .padding(10)
-        .background(tokenMeteringOptionBackground)
     }
 
     private func visibilityRow(for kind: LocalAIToolKind) -> some View {
@@ -54,7 +50,7 @@ struct TokenMeteringAIToolVisibilitySection: View {
             Spacer(minLength: 8)
 
             Toggle(
-                "",
+                kind.title,
                 isOn: Binding(
                     get: { settings.isLocalAIToolVisible(kind) },
                     set: { settings.setLocalAITool(kind, isVisible: $0) }
@@ -64,20 +60,6 @@ struct TokenMeteringAIToolVisibilitySection: View {
             .toggleStyle(.switch)
             .controlSize(.small)
         }
-        .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.primary.opacity(isVisible ? 0.035 : 0.018))
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(tint.opacity(isVisible ? 0.13 : 0.05), lineWidth: 0.5)
-        }
-    }
-
-    private var tokenMeteringOptionBackground: some View {
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(Color(NSColor.controlBackgroundColor).opacity(0.35))
     }
 }

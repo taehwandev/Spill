@@ -45,7 +45,7 @@ struct DeveloperOptionsPreferencesSection: View {
         detail: String,
         isOn: Binding<Bool>
     ) -> some View {
-        Toggle(isOn: isOn) {
+        HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.system(size: 13, weight: .semibold))
@@ -56,8 +56,14 @@ struct DeveloperOptionsPreferencesSection: View {
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
+
+            Spacer(minLength: 8)
+
+            Toggle(title, isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
         }
-        .toggleStyle(.switch)
     }
 
     private func t(_ key: PreferencesTextKey) -> String {

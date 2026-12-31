@@ -2,9 +2,10 @@ import SwiftUI
 
 struct AccessibilityPreferencesSection: View {
     @Binding var accessibilityTrusted: Bool
+    let language: SpillAppLanguage
 
     private func t(_ key: PreferencesTextKey) -> String {
-        PreferencesL10n.text(key)
+        PreferencesL10n.text(key, appLanguage: language)
     }
 
     var body: some View {
