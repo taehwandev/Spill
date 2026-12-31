@@ -120,7 +120,7 @@ extension TokenMeteringDashboardLimitsPresentation {
                 let remaining = gauge.remainingPercent.map {
                     TokenMeteringL10n.limitsPercentLeft(formattedPercent($0), language: language)
                 } ?? headlineValue(for: gauge)
-                var value = "\(slotLabel(for: gauge)) \(remaining)"
+                var value = "\(limitName(for: gauge, in: group)) \(remaining)"
                 if let reset = gauge.resetsAt {
                     value += ", " + TokenMeteringL10n.limitsResetsAt(resetStamp(for: reset), language: language)
                 }
@@ -332,8 +332,10 @@ extension TokenMeteringDashboardLimitsPresentation {
 // MARK: - Detail rows and value formatting
 
 extension TokenMeteringDashboardLimitsPresentation {
-    func detailTitle(for snapshot: TokenUsageLimitSnapshot) -> String {
-        "\(snapshot.label) \(headlineValue(for: snapshot))"
+    func detailTitle(for snapshot: TokenUsageLimitSnapshot, in group: ToolGroup) -> String {
+        // Antigravity labels already name the pool, which the card omits.
+        let name = snapshot.aiTool == .antigravity ? snapshot.label : limitName(for: snapshot, in: group)
+        return "\(name) \(headlineValue(for: snapshot))"
     }
 
 }

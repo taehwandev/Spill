@@ -21,7 +21,7 @@ struct TokenMeteringDashboardLimitDetailPopover: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
                         TokenUsageLimitRing(snapshot: snapshot, diameter: 12)
-                        Text(presentation.detailTitle(for: snapshot))
+                        Text(presentation.detailTitle(for: snapshot, in: group))
                             .font(.system(size: 11, weight: .medium))
                             .monospacedDigit()
                     }

@@ -1064,7 +1064,11 @@ Usage limit snapshots:
   tool's readings (window label, remaining value, bar, reset time, a clock mark
   past the stale threshold) as a button sibling to the card's select button,
   never nested in
-  it. Reset times, capture age and source live in the tooltip and popover. The AGY display
+  it. A limit's name is its window ("Weekly"); when another limit of the same
+  tool would read the same, the name already in its label is added, and nothing
+  is invented when the label only names the window. The card, its accessibility
+  text and the popover use that name (the popover keeps Antigravity's pool
+  label). A name too long for one line wraps. Reset times, capture age and source live in the tooltip and popover. The AGY display
   filters snapshots to `agy_quota:gemini:` before grouping, so only its five-hour
   and weekly windows appear, without a Claude/GPT popover or extra count.
   Capture/storage still validates both pools independently. Cards receive

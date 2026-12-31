@@ -51,13 +51,13 @@ struct TokenMeteringDashboardSidebarLimits: View {
             let now = Date()
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(group.gauges, id: \.limitKey) { gauge in
-                    reading(gauge, now: now)
+                    reading(gauge, name: presentation.limitName(for: gauge, in: group), now: now)
                 }
             }
         }
     }
 
-    private func reading(_ gauge: TokenUsageLimitSnapshot, now: Date) -> some View {
+    private func reading(_ gauge: TokenUsageLimitSnapshot, name: String, now: Date) -> some View {
         let severity = TokenMeteringDashboardLimitsPresentation.remainingSeverityColor(for: gauge)
         let reset = presentation.columnReset(for: gauge, now: now)
             .map { TokenMeteringL10n.limitsResetsAt($0, language: presentation.language) }
@@ -65,12 +65,20 @@ struct TokenMeteringDashboardSidebarLimits: View {
         return VStack(alignment: .leading, spacing: 3) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 4) {
-                    valueLine(gauge, severity: severity, now: now)
+                    valueLine(gauge, name: name, severity: severity, now: now)
                     Spacer(minLength: 4)
                     resetText(reset)
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    valueLine(gauge, severity: severity, now: now)
+                    valueLine(gauge, name: name, severity: severity, now: now)
+                    resetText(reset)
+                }
+                // A name too long for one line wraps rather than widening
+                // the sidebar past its column.
+                VStack(alignment: .leading, spacing: 1) {
+                    nameText(name)
+                        .fixedSize(horizontal: false, vertical: true)
+                    valueText(gauge, severity: severity, now: now)
                     resetText(reset)
                 }
             }
@@ -91,11 +99,23 @@ struct TokenMeteringDashboardSidebarLimits: View {
         .help(presentation.chipTooltip(for: gauge))
     }
 
-    private func valueLine(_ gauge: TokenUsageLimitSnapshot, severity: Color?, now: Date) -> some View {
+    private func valueLine(_ gauge: TokenUsageLimitSnapshot, name: String, severity: Color?, now: Date) -> some View {
         HStack(spacing: 4) {
-            Text(presentation.columnTitle(for: gauge))
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.secondary)
+            nameText(name)
+            valueText(gauge, severity: severity, now: now)
+        }
+        .lineLimit(1)
+        .fixedSize()
+    }
+
+    private func nameText(_ name: String) -> some View {
+        Text(name)
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(.secondary)
+    }
+
+    private func valueText(_ gauge: TokenUsageLimitSnapshot, severity: Color?, now: Date) -> some View {
+        HStack(spacing: 4) {
             Text(presentation.columnValue(for: gauge))
                 .font(.system(size: 10.5, weight: .bold, design: .rounded))
                 .monospacedDigit()

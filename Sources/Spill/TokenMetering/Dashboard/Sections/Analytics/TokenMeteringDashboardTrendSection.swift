@@ -48,13 +48,19 @@ struct TokenMeteringDashboardTrendSection: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             if !showsPlaceholder, let bucket {
-                Text("\(bucket.title) · \(bucket.detail) · \(TokenMeteringL10n.localEventsDetail(eventCount: bucket.eventCount, language: language))")
+                Text(Self.headerDetail(for: bucket, language: language))
                     .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
         }
+    }
+
+    /// Trend buckets are days or months, and `detail` already spells that date
+    /// out beside the total, so the axis `title` is not repeated here.
+    static func headerDetail(for bucket: TokenUsageDashboardTrendBucket, language: TokenMeteringLanguage) -> String {
+        "\(bucket.detail) · \(TokenMeteringL10n.localEventsDetail(eventCount: bucket.eventCount, language: language))"
     }
 
     @ViewBuilder

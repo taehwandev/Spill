@@ -22,6 +22,32 @@ extension TokenMeteringDashboardLimitsPresentation {
         return "\(scopeLabel) \(windowName)"
     }
 
+    /// The name every surface of one tool card uses for a limit. It is the
+    /// column title unless another limit of the same tool would read the same;
+    /// then the name the data already carries is added. A limit whose label
+    /// only names its window has nothing to add and keeps the shared title.
+    func limitName(for gauge: TokenUsageLimitSnapshot, in group: ToolGroup) -> String {
+        let title = columnTitle(for: gauge)
+        let isShared = group.snapshots.contains {
+            $0.limitKey != gauge.limitKey && columnTitle(for: $0) == title
+        }
+        guard isShared, let scope = Self.scopeName(for: gauge) else {
+            return title
+        }
+        return "\(scope) \(title)"
+    }
+
+    private static func scopeName(for gauge: TokenUsageLimitSnapshot) -> String? {
+        var name = gauge.label
+        for suffix in [" Weekly", " 5-hour"] where name.hasSuffix(suffix) {
+            name.removeLast(suffix.count)
+        }
+        // "Weekly", "5-hour", "3-day", "90m": window words, not identities.
+        let isWindowWord = name == "Weekly"
+            || name.range(of: #"^\d+(-(day|hour|minute)|m)$"#, options: .regularExpression) != nil
+        return isWindowWord || name.isEmpty ? nil : name
+    }
+
     static func windowName(windowMinutes: Int?, language: TokenMeteringLanguage) -> String? {
         guard let minutes = windowMinutes, minutes > 0 else {
             return nil
