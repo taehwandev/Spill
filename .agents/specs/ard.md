@@ -454,7 +454,7 @@ Rules:
   notification or extra collector is introduced.
 - First-class AI tool colors are a token metering dashboard presentation
   contract. Codex, Claude Code, and Antigravity/AGY must resolve through one
-  shared color mapping used by top tool tabs, AI Tool Distribution rows, and
+  shared color mapping used by sidebar tool cards, breakdown rows, and
   agent/process status cards. The shared mapping should use Codex teal, Claude
   orange/coral, and Antigravity/AGY blue as the product identity colors. Selected
   and unselected states may vary opacity but must not change the tool identity
@@ -815,7 +815,7 @@ Rules:
   the current token-display set, but it must retain `hiddenTools` for supported
   agents and must not delete any rows.
 - AI process status panels may read running state from `AIStatusStore`, but
-  token totals, tool tabs, panel summaries, Work Items, dashboard filters,
+  token totals, sidebar tools, panel summaries, Work Items, dashboard filters,
   history-import rows, and AI-visible toggles must never use running process
   state as eligibility.
 - Store queries must use the eligible tool set. Uninstalling a runtime does not
@@ -1053,12 +1053,13 @@ Usage limit snapshots:
   snapshots pre-filtered through the same
   `TokenUsageDashboardToolVisibility.visibleTools` rule as every other
   dashboard surface, so user-hidden tools render no limit chips.
-- The dashboard renders limits inside each AI tool tab from the snapshot file
+- The dashboard renders limits inside each sidebar AI tool card from the snapshot file
   and refreshes on the existing panel-summary publisher — no dedicated timer.
   `TokenMeteringDashboardLimitsPresentation` owns grouping, slot selection and
-  formatting as a plain value; `TokenMeteringDashboardToolTabLimits` draws one
-  tool's line (window label, ring, remaining value, a clock mark past the stale
-  threshold) as a button sibling to the tab's select button, never nested in
+  formatting as a plain value; `TokenMeteringDashboardSidebarLimits` draws one
+  tool's readings (window label, remaining value, bar, reset time, a clock mark
+  past the stale threshold) as a button sibling to the card's select button,
+  never nested in
   it. Reset times, capture age and source live in the tooltip and popover. The AGY display
   filters snapshots to `agy_quota:gemini:` before grouping, so only its five-hour
   and weekly windows appear, without a Claude/GPT popover or extra count.
@@ -2108,3 +2109,32 @@ setting and its key are unchanged) and the clock-adjacent AI glance (consumes th
 mode). The compact panel AI summary shows the mode label and is unchanged. Not
 applicable: the separate AI Token Metering dashboard helper, web dashboard, Private
 Usage Upload, sync payloads, and agent summaries, because none consumes it.
+
+### ARD: AI Dashboard Sidebar Layout
+
+Decision: the standalone dashboard uses a sidebar (period total, tools, limits,
+local utilities), a main workspace (period controls, headline, trend, breakdown,
+Work Items), and a detail column that exists only during a Work Item selection.
+
+Data flow is unchanged. `TokenMeteringDashboardView` keeps the lifecycle owners
+(limit change notification, panel-summary publisher, settings observers, AI tool
+visibility observer) and passes existing stores to presentation-only sections.
+`TokenMeteringDashboardHeadline` derives the headline title from the applied
+snapshot selection. The sidebar total and tool shares come from the existing
+tool filter projection, which gains display values and adds no query. The setup
+state is read through the injected `TokenMeteringSetupActionStore` (default
+`.shared`). No new timer, polling loop, query, collector, network request, or
+sync path is introduced.
+
+Settings impact: no setting is added or changed. Readers and transport of
+existing settings are unchanged.
+
+1. Preferences: **not applicable** — no control changes.
+2. Main-process compact Spill Panel: **not applicable** — shares no view with
+   this layout.
+3. `Spill - AI Token Metering` dashboard helper: **affected** — layout only;
+   language, input scope, onboarding preview, and tool visibility still apply
+   live.
+4. Clock-adjacent menu bar glance: **not applicable** — no shared view or value.
+5. Web dashboard, Private Usage Upload, sync payloads, agent summaries:
+   **not applicable** — stored and uploaded data are unchanged.

@@ -176,7 +176,7 @@ private extension TokenMeteringDashboardAgentStatusPanel {
                 Text(isExpanded ? t(.agentDetailsHide) : t(.agentDetailsShow))
                     .font(.system(size: 10, weight: .semibold))
                 Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 10, weight: .bold))
             }
             .foregroundStyle(.secondary)
             .contentShape(Rectangle())

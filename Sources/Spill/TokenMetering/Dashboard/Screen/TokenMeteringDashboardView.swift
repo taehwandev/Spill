@@ -7,6 +7,10 @@ private struct TokenUsageClearRequest: Identifiable {
     let preview: TokenUsageClearPreview
 }
 
+/// The AI dashboard: a sidebar that holds the period total, the AI tools with
+/// their limits, and the local utilities; a main workspace with the headline
+/// usage, trend, breakdown, and Work Items; and a detail column that appears
+/// while a Work Item is selected.
 struct TokenMeteringDashboardView: View {
     @ObservedObject var store: TokenUsageDashboardStore
     @ObservedObject var cloudServiceStatusStore: CloudServiceStatusStore
@@ -19,13 +23,20 @@ struct TokenMeteringDashboardView: View {
     @State private var resolvedLanguage: TokenMeteringLanguage
     @State private var aiToolVisibilityObserver: NSObjectProtocol?
     @State private var visibleAIToolsSyncTask: Task<Void, Never>?
+    // Held here so the choices survive the layout change a selection causes.
+    @State private var insightsTab: TokenMeteringDashboardInsightsTab = .models
+    @State private var showsAllSessions = false
     @StateObject private var limitStore: TokenUsageDashboardLimitStore
     private var limitSnapshots: [TokenUsageLimitSnapshot] { limitStore.snapshots }
+    private let setupActionStore: TokenMeteringSetupActionStore
     private let refreshAction: () -> Void
     private let settingsAction: () -> Void
     private let developerOptionsAction: () -> Void
     private let syncsVisibleAITools: Bool
     private let titleDidChange: () -> Void
+
+    static let sidebarWidth: CGFloat = 232
+    static let inspectorWidth: CGFloat = 304
 
     var body: some View {
         VStack(spacing: 0) {
@@ -42,7 +53,7 @@ struct TokenMeteringDashboardView: View {
             minHeight: TokenMeteringDashboardWindowMetrics.minimumContentSize.height
         )
         // Limit snapshots refresh whenever the panel summary does — the same
-        // cadence that already tracks collection cycles — so the strip needs
+        // cadence that already tracks collection cycles — so the sidebar needs
         // no timer of its own. File reads run off the main thread and coalesce.
         .onReceive(
             NotificationCenter.default.publisher(
@@ -64,10 +75,9 @@ struct TokenMeteringDashboardView: View {
             store.setLanguage(language)
             store.setUsageInputScope(settings.tokenUsageInputScope)
             syncOnboardingPreviewFromSettings()
+            syncAliasText(for: store.selectedSessionID)
             if syncsVisibleAITools {
                 installAIToolVisibilityObserver()
-            }
-            if syncsVisibleAITools {
                 syncVisibleAITools()
             }
         }
@@ -95,12 +105,11 @@ struct TokenMeteringDashboardView: View {
             scheduleVisibleAIToolsSync()
         }
         .onChange(of: store.selectedSessionID) { _, newID in
-            if let newID {
-                aliasText = settings.tokenUsageLocalAliases[newID] ?? ""
-            } else {
-                aliasText = ""
-            }
+            syncAliasText(for: newID)
         }
+        .onChange(of: store.selectedTool) { _, _ in showsAllSessions = false }
+        .onChange(of: store.selectedPeriod) { _, _ in showsAllSessions = false }
+        .onChange(of: store.selectedProjectID) { _, _ in showsAllSessions = false }
         .alert(
             t(.deleteTokenDataTitle),
             isPresented: Binding(
@@ -139,6 +148,7 @@ extension TokenMeteringDashboardView {
         aiStatusStore: AIStatusStore = AIStatusStore(),
         settings: SpillSettings = .shared,
         limitStore: TokenUsageDashboardLimitStore = TokenUsageDashboardLimitStore(),
+        setupActionStore: TokenMeteringSetupActionStore = .shared,
         refreshAction: @escaping () -> Void = {},
         settingsAction: @escaping () -> Void = {},
         developerOptionsAction: @escaping () -> Void = {},
@@ -151,6 +161,7 @@ extension TokenMeteringDashboardView {
         _settings = ObservedObject(wrappedValue: settings)
         _limitStore = StateObject(wrappedValue: limitStore)
         _resolvedLanguage = State(initialValue: TokenMeteringLanguage.current(appLanguage: settings.appLanguage))
+        self.setupActionStore = setupActionStore
         self.refreshAction = refreshAction
         self.settingsAction = settingsAction
         self.developerOptionsAction = developerOptionsAction
@@ -170,122 +181,153 @@ extension TokenMeteringDashboardView {
     }
 
     private var selectedControlAccent: Color {
-        store.selectedTool?.dashboardTint ?? TokenUsageAITool.antigravity.dashboardTint
+        store.selectedTool?.dashboardTint ?? SpillSurfaceStyle.brandTint
     }
 
-    private var selectedControlAccentHighlight: Color {
-        if let tool = store.selectedTool {
-            return tool.dashboardTint.opacity(1.15)
-        }
-        return TokenUsageAITool.antigravity.dashboardTint.opacity(1.15)
-    }
-
-    /// Two columns under the header. The left column is the analysis: tool
-    /// tabs (with each tool's limits) and periods stay pinned, and the usage
-    /// sections scroll beneath them. The right column runs from the top as
-    /// its own scrolling sidebar, so status and setup never read as part of
-    /// the analysis flow.
     private var dashboardBody: some View {
         HStack(alignment: .top, spacing: 0) {
-            VStack(spacing: 0) {
-                topFilterBar
-
-                Divider()
-                    .background(Color.primary.opacity(0.05))
-
-                ZStack(alignment: .top) {
-                    analysisScroll
-                        .modifier(EmptyDashboardDimming(isActive: showsEmptyDashboardOverlay))
-
-                    if showsEmptyDashboardOverlay {
-                        emptyDashboardGuide
-                            .frame(maxWidth: 680)
-                            .padding(.top, 42)
-                            .padding(.horizontal, 32)
-                            .shadow(color: Color.black.opacity(0.18), radius: 20, x: 0, y: 12)
-                            .transition(.opacity.combined(with: .scale(scale: 0.98)))
-                    }
-                }
-            }
-            .padding(.leading, 18)
-            .padding(.trailing, 16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            sidebar
+                .frame(width: Self.sidebarWidth)
+                .modifier(EmptyDashboardDimming(isActive: showsEmptyDashboardOverlay))
 
             Divider()
                 .background(Color.primary.opacity(0.05))
 
-            sideColumn
-                .padding(.leading, 16)
-                .padding(.trailing, 18)
-                .modifier(EmptyDashboardDimming(isActive: showsEmptyDashboardOverlay))
+            mainWorkspace
+
+            if let selectedSession = store.snapshot.selectedSession,
+               !showsDashboardPlaceholder {
+                Divider()
+                    .background(Color.primary.opacity(0.05))
+                receiverPanel(selectedSession)
+                    .padding(.horizontal, 14)
+                    .frame(width: Self.inspectorWidth)
+                    .transition(.opacity)
+            }
         }
         .animation(.easeOut(duration: 0.18), value: store.selectedSessionID)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    /// Reading order: how much was used (totals, trend), where the tokens
-    /// went, which work dominated, then Work Items. Limits are not repeated
-    /// here; they sit pinned inside each tool tab.
+    private var sidebar: some View {
+        TokenMeteringDashboardSidebar(
+            store: store,
+            cloudServiceStatusStore: cloudServiceStatusStore,
+            aiStatusStore: aiStatusStore,
+            settings: settings,
+            setupActionStore: setupActionStore,
+            language: currentLanguage,
+            limitsPresentation: limitsPresentation
+        )
+    }
+
+    private var mainWorkspace: some View {
+        VStack(spacing: 0) {
+            periodBar
+
+            Divider()
+                .background(Color.primary.opacity(0.05))
+
+            ZStack(alignment: .top) {
+                analysisScroll
+                    .modifier(EmptyDashboardDimming(isActive: showsEmptyDashboardOverlay))
+
+                if showsEmptyDashboardOverlay {
+                    emptyDashboardGuide
+                        .frame(maxWidth: 680)
+                        .padding(.top, 42)
+                        .padding(.horizontal, 32)
+                        .shadow(color: Color.black.opacity(0.18), radius: 20, x: 0, y: 12)
+                        .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private var periodBar: some View {
+        TokenMeteringDashboardPeriodBar(
+            store: store,
+            isCalendarPickerPresented: $isCalendarPickerPresented,
+            language: currentLanguage,
+            selectedControlAccent: selectedControlAccent
+        )
+        .padding(.horizontal, 18)
+        .padding(.vertical, 9)
+    }
+}
+
+extension TokenMeteringDashboardView {
     private var analysisScroll: some View {
         ScrollView(.vertical, showsIndicators: true) {
-            LazyVStack(alignment: .leading, spacing: 16) {
-                kpiStrip
-
+            VStack(alignment: .leading, spacing: 14) {
                 if showsDashboardPlaceholder || hasAnyDashboardEvents {
+                    heroSection
                     TokenMeteringDashboardTrendSection(
                         store: store,
                         language: currentLanguage,
+                        accent: selectedControlAccent,
                         showsPlaceholder: showsDashboardPlaceholder
                     )
-
-                    TokenMeteringDashboardAttributionSection(
-                        store: store,
-                        language: currentLanguage,
-                        showsPlaceholder: showsDashboardPlaceholder
-                    )
-
-                    TokenMeteringDashboardWorkBreakdownSection(
-                        store: store,
-                        language: currentLanguage,
-                        showsPlaceholder: showsDashboardPlaceholder
-                    )
+                    lowerSection
                 } else {
                     emptyDashboardGuide
                 }
-
-                sessionsTable
             }
-            .padding(.vertical, 18)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
     }
 
-    static let sideColumnWidth: CGFloat = 304
-
-    @ViewBuilder
-    private var sideColumn: some View {
-        Group {
-            if let selectedSession = store.snapshot.selectedSession,
-               !showsDashboardPlaceholder {
-                receiverPanel(selectedSession)
-                    .transition(.opacity)
-            } else {
-                TokenMeteringDashboardRightRail(
-                    store: store,
-                    aiStatusStore: aiStatusStore,
-                    settings: settings,
-                    language: currentLanguage,
-                    showsPlaceholder: showsDashboardPlaceholder
-                )
-                .transition(.opacity)
-            }
-        }
-        .frame(width: Self.sideColumnWidth)
+    private var heroSection: some View {
+        TokenMeteringDashboardHeroSection(
+            store: store,
+            language: currentLanguage,
+            accent: selectedControlAccent,
+            showsPlaceholder: showsDashboardPlaceholder
+        )
     }
 
-}
+    /// Breakdown beside Work Items; while a Work Item is selected the detail
+    /// column narrows the workspace, so the two stack with Work Items first.
+    @ViewBuilder
+    private var lowerSection: some View {
+        if store.snapshot.selectedSession == nil || showsDashboardPlaceholder {
+            HStack(alignment: .top, spacing: 14) {
+                insightsCard
+                sessionsCard
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            VStack(alignment: .leading, spacing: 14) {
+                sessionsCard
+                insightsCard
+            }
+        }
+    }
 
-extension TokenMeteringDashboardView {
+    private var insightsCard: some View {
+        TokenMeteringDashboardInsightsCard(
+            store: store,
+            language: currentLanguage,
+            accent: selectedControlAccent,
+            showsPlaceholder: showsDashboardPlaceholder,
+            activeTab: $insightsTab
+        )
+    }
+
+    private var sessionsCard: some View {
+        TokenMeteringDashboardSessionsCard(
+            store: store,
+            language: currentLanguage,
+            accent: selectedControlAccent,
+            showsPlaceholder: showsDashboardPlaceholder,
+            showsAllSessions: $showsAllSessions,
+            requestClear: requestClear
+        )
+    }
+
     private func receiverPanel(_ selectedSession: TokenUsageDashboardSessionRow) -> some View {
         TokenMeteringDashboardDetailPanel(
             session: selectedSession,
@@ -318,20 +360,6 @@ extension TokenMeteringDashboardView {
         ) {
             serviceStatusButton
         }
-    }
-
-    private var kpiStrip: some View {
-        TokenMeteringDashboardKPIStrip(
-            kpis: store.snapshot.usageKPIs(for: store.snapshotInputScope, language: currentLanguage),
-            totalComparison: store.snapshot.usageComparison(for: store.snapshotInputScope),
-            comparisonCaption: store.snapshot.comparisonTotalTokens.map {
-                "\(comparisonPeriodLabel): \(TokenUsageDashboardSnapshot.formatTokens($0))"
-            },
-            accent: selectedControlAccent,
-            showsPlaceholder: showsDashboardPlaceholder,
-            marker: store.liveUpdateMarker,
-            isLiveUpdated: { store.isLiveUpdated($0) }
-        )
     }
 
     private var limitsPresentation: TokenMeteringDashboardLimitsPresentation {
@@ -367,6 +395,10 @@ extension TokenMeteringDashboardView {
         NSWorkspace.shared.open(url)
     }
 
+    private func syncAliasText(for sessionID: String?) {
+        aliasText = sessionID.flatMap { settings.tokenUsageLocalAliases[$0] } ?? ""
+    }
+
     private func syncOnboardingPreviewFromSettings() {
         store.setOnboardingPreviewEnabled(
             SpillBuildOptions.developerOptionsEnabled
@@ -374,16 +406,15 @@ extension TokenMeteringDashboardView {
         )
     }
 
-    /// The limits strip honors the same tool-hiding setting as every other
-    /// dashboard surface: hidden tools contribute no chips.
+    /// The sidebar limits honor the same tool-hiding setting as every other
+    /// dashboard surface: hidden tools contribute no readings.
     private var visibleLimitSnapshots: [TokenUsageLimitSnapshot] {
         let visibleTools = visibleLimitTools
         return limitSnapshots.filter { visibleTools.contains($0.aiTool) }
     }
 
     /// Every tool the user has not hidden, whether or not a reading exists for
-    /// it. The strip keeps a chip for each one so a tool never blinks out of
-    /// the row when its source goes quiet.
+    /// it, so a tool never blinks out when its source goes quiet.
     private var visibleLimitTools: Set<TokenUsageAITool> {
         TokenUsageDashboardToolVisibility.visibleTools(
             hiddenTools: settings.hiddenTokenUsageAITools
@@ -449,20 +480,6 @@ extension TokenMeteringDashboardView {
         self.aiToolVisibilityObserver = nil
     }
 
-    private var topFilterBar: some View {
-        TokenMeteringDashboardFilterBar(
-            store: store,
-            cloudServiceStatusStore: cloudServiceStatusStore,
-            aiStatusStore: aiStatusStore,
-            isCalendarPickerPresented: $isCalendarPickerPresented,
-            language: currentLanguage,
-            appLanguage: settings.appLanguage,
-            selectedControlAccent: selectedControlAccent,
-            selectedControlAccentHighlight: selectedControlAccentHighlight,
-            limitsPresentation: limitsPresentation
-        )
-    }
-
     private var serviceStatusButton: some View {
         CloudServiceStatusButton(
             state: serviceStatusControlState,
@@ -477,7 +494,6 @@ extension TokenMeteringDashboardView {
             CloudServiceStatusDashboardView(store: cloudServiceStatusStore)
         }
     }
-
 }
 
 extension TokenMeteringDashboardView {
@@ -507,7 +523,6 @@ extension TokenMeteringDashboardView {
             appLanguage: settings.appLanguage
         )
     }
-
 }
 
 extension TokenMeteringDashboardView {
@@ -516,7 +531,7 @@ extension TokenMeteringDashboardView {
     }
 
     // Scope toggles keep showing the applied snapshot (whose scope drives every
-    // rendered number, including the KPI strip) until the rebuilt snapshot lands,
+    // rendered number, including the headline) until the rebuilt snapshot lands,
     // so no placeholder pass is needed for the transition.
     private var isDashboardLoading: Bool {
         store.loadState == .idle || store.loadState == .loading
@@ -543,35 +558,12 @@ extension TokenMeteringDashboardView {
         isDashboardLoading || showsEmptyDashboardOverlay
     }
 
-    private var comparisonPeriodLabel: String {
-        switch store.selectedPeriod {
-        case .today:
-            return t(.relativeYesterday)
-        case .sevenDays:
-            return t(.relativePreviousWeek)
-        case .thirtyDays:
-            return t(.relativePreviousMonth)
-        case .all:
-            return ""
-        }
-    }
-
     private var emptyDashboardGuide: some View {
         TokenMeteringDashboardOnboardingGuide(
             language: currentLanguage,
             showsDeveloperOptions: store.isOnboardingPreviewEnabled && SpillBuildOptions.developerOptionsEnabled,
             settingsAction: settingsAction,
             developerOptionsAction: developerOptionsAction
-        )
-    }
-
-    private var sessionsTable: some View {
-        TokenMeteringDashboardSessionsTable(
-            store: store,
-            language: currentLanguage,
-            selectedControlAccent: selectedControlAccent,
-            showsPlaceholder: showsDashboardPlaceholder,
-            requestClear: requestClear
         )
     }
 

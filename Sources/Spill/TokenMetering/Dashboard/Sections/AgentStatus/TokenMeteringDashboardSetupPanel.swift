@@ -3,9 +3,11 @@ import SwiftUI
 
 struct TokenMeteringDashboardSetupPanel: View {
     @ObservedObject var aiStatusStore: AIStatusStore
+    /// Refreshed by the sidebar when the dashboard opens and when detected
+    /// tools change, so opening this panel reads nothing again.
+    @ObservedObject var setupActionStore: TokenMeteringSetupActionStore = .shared
     let language: TokenMeteringLanguage
     @State private var isSetupPromptCopied = false
-    @ObservedObject private var setupActionStore = TokenMeteringSetupActionStore.shared
 
     var body: some View {
         TokenMeteringDashboardRailPanel(
@@ -25,12 +27,6 @@ struct TokenMeteringDashboardSetupPanel: View {
                     copySetupPromptAction: copySetupPrompt
                 )
             }
-        }
-        .onAppear {
-            setupActionStore.refresh(installedTools: installedTokenTools)
-        }
-        .onChange(of: aiStatusStore.detectedStatuses) { _, _ in
-            setupActionStore.refresh(installedTools: installedTokenTools)
         }
     }
 

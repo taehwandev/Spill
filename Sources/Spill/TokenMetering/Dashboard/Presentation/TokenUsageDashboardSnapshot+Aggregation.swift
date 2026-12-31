@@ -146,7 +146,9 @@ extension TokenUsageDashboardSnapshot {
             title: TokenMeteringL10n.text(.allTools, language: language),
             detail: allFilterDetail,
             shareLabel: nil,
-            isSelected: selectedTool == nil
+            isSelected: selectedTool == nil,
+            tokenValue: formatTokens(allTotal),
+            eventCount: totalEvents
         )
         let toolsToShow: [TokenUsageAITool] = showAdvancedTools
             ? TokenUsageAITool.allCases
@@ -165,7 +167,8 @@ extension TokenUsageDashboardSnapshot {
                 title: tool.dashboardLabel(language: language),
                 detail: formatTokens(tokens),
                 shareLabel: formatPercentage(ratio * 100.0),
-                isSelected: selectedTool == tool
+                isSelected: selectedTool == tool,
+                shareRatio: ratio
             )
         }
 

@@ -81,9 +81,24 @@ enum TokenMeteringTextKey: String {
     case debugOnly
     case tokenDashboardOnboardingPreview
     case tokenDashboardOnboardingPreviewDetail
-    case aiToolDistribution
     case aiToolDistributionSubtitle
     case modelBreakdown
+    case dashboardToolsSection
+    case allToolsCombined
+    case topModel
+    case labelCoverageShort
+    case breakdownTitle
+    case breakdownTabModels
+    case breakdownTabTasks
+    case breakdownTabStages
+    case breakdownTabAccounting
+    case agentDiagnostics
+    case agentIdle
+    case setupBadgeConfigured
+    case setupBadgeNeeded
+    case previousPeriod
+    case nextPeriod
+    case localActivityIdle
     case noModelData
     case modelUnavailable
     case workflowUsage
@@ -407,6 +422,31 @@ extension TokenMeteringL10n {
     /// be mistaken for a remaining-limit percentage.
     static func toolShareOfTotal(_ share: String, language: TokenMeteringLanguage = .current()) -> String {
         localizedFormat("format.tool_share_of_total", language: language, share)
+    }
+
+    static func runningTools(count: Int, language: TokenMeteringLanguage = .current()) -> String {
+        localizedFormat("format.running_tools", language: language, formattedCount(count))
+    }
+
+    static func runningProcesses(count: Int, language: TokenMeteringLanguage = .current()) -> String {
+        localizedFormat("format.running_processes", language: language, formattedCount(count))
+    }
+
+    /// The sidebar footer: how many AI tools are running locally right now.
+    static func localActivity(
+        runningTools: Int,
+        processCount: Int,
+        language: TokenMeteringLanguage = .current()
+    ) -> String {
+        guard runningTools > 0 else {
+            return text(.localActivityIdle, language: language)
+        }
+        return localizedFormat(
+            "format.local_activity",
+            language: language,
+            formattedCount(runningTools),
+            formattedCount(processCount)
+        )
     }
 
     static func limitsResetsAt(_ time: String, language: TokenMeteringLanguage = .current()) -> String {

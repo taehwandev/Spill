@@ -3,25 +3,26 @@ import XCTest
 
 @MainActor
 final class UIPolishReadabilityAndDashboardTests: XCTestCase {
-    func testDashboardSideColumnUsesUnifiedWidthAcrossStates() throws {
-        XCTAssertEqual(TokenMeteringDashboardView.sideColumnWidth, 304)
+    func testDashboardColumnsUseOneWidthAcrossStates() throws {
+        XCTAssertEqual(TokenMeteringDashboardView.sidebarWidth, 232)
+        XCTAssertEqual(TokenMeteringDashboardView.inspectorWidth, 304)
 
         let source = try readSource("Sources/Spill/TokenMetering/Dashboard/Screen/TokenMeteringDashboardView.swift")
-        XCTAssertTrue(source.contains(".frame(width: Self.sideColumnWidth)"))
-        XCTAssertFalse(source.contains(".frame(width: 286)"))
-        XCTAssertFalse(source.contains(".frame(width: 320)"))
+        XCTAssertTrue(source.contains("Self.sidebarWidth"))
+        XCTAssertTrue(source.contains("Self.inspectorWidth"))
     }
 
-    func testKPIComparisonBadgeUsesNeutralColorAndKeepsDirectionArrows() throws {
-        let source = try readSource("Sources/Spill/TokenMetering/Dashboard/Sections/TokenMeteringDashboardKPIStrip.swift")
-        XCTAssertTrue(source.contains(#""arrow.up.right" : "arrow.down.right""#))
-        XCTAssertFalse(source.contains("Color.green : Color.red"))
+    func testComparisonBadgeUsesNeutralColorAndKeepsDirectionArrows() throws {
+        let source = try readSource("Sources/Spill/TokenMetering/Dashboard/Components/DataDisplay/TokenMeteringDashboardDeltaBadge.swift")
+        XCTAssertTrue(source.contains("arrow.up.right"))
+        XCTAssertTrue(source.contains("arrow.down.right"))
+        XCTAssertFalse(source.contains("Color.green"))
         XCTAssertTrue(source.contains("Color.primary.opacity(0.76)"))
     }
 
-    func testSessionsTableProvidesExpandAndCollapseBeyondEightItems() throws {
-        XCTAssertEqual(TokenMeteringDashboardSessionsTable.collapsedSessionLimit, 8)
-        let source = try readSource("Sources/Spill/TokenMetering/Dashboard/Sections/TokenMeteringDashboardSessionsTable.swift")
+    func testSessionsCardProvidesExpandAndCollapseBeyondFiveItems() throws {
+        XCTAssertEqual(TokenMeteringDashboardSessionsCard.collapsedSessionLimit, 5)
+        let source = try readSource("Sources/Spill/TokenMetering/Dashboard/Sections/TokenMeteringDashboardSessionsCard.swift")
         XCTAssertTrue(source.contains("showsAllSessions"))
         XCTAssertTrue(source.contains("showAllSessionsToggle"))
         XCTAssertTrue(source.contains("TokenMeteringL10n.showAllRows("))

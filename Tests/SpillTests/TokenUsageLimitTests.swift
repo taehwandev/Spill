@@ -933,7 +933,7 @@ final class TokenUsageLimitTests: XCTestCase {
         // count the reader has to open to understand.
         let tabLimits = try String(
             contentsOf: root.appendingPathComponent(
-                "Sources/Spill/TokenMetering/Dashboard/Navigation/TokenMeteringDashboardToolTabLimits.swift"
+                "Sources/Spill/TokenMetering/Dashboard/Navigation/TokenMeteringDashboardSidebarLimits.swift"
             ),
             encoding: .utf8
         )
@@ -1429,15 +1429,15 @@ final class TokenUsageLimitTests: XCTestCase {
         XCTAssertNil(presentation.group(for: .antigravity))
     }
 
-    func testToolTabsCarryLimitsInsteadOfASeparateStrip() throws {
-        let toolTab = try Self.source(named: "TokenMeteringDashboardToolTab.swift")
-        let tabLimits = try Self.source(named: "TokenMeteringDashboardToolTabLimits.swift")
+    func testSidebarToolsCarryLimitsInsteadOfASeparateStrip() throws {
+        let toolTab = try Self.source(named: "TokenMeteringDashboardSidebarToolItem.swift")
+        let tabLimits = try Self.source(named: "TokenMeteringDashboardSidebarLimits.swift")
         let dashboardView = try Self.source(named: "TokenMeteringDashboardView.swift")
 
         XCTAssertTrue(toolTab.contains("limitsPresentation.group(for:)"))
-        XCTAssertTrue(toolTab.contains("TokenMeteringDashboardToolTabLimits(group: limitGroup"))
+        XCTAssertTrue(toolTab.contains("TokenMeteringDashboardSidebarLimits("))
         // Selection and limit detail are sibling buttons, not nested ones.
-        XCTAssertTrue(tabLimits.contains(".popover(isPresented: $isPopoverPresented)"))
+        XCTAssertTrue(tabLimits.contains(".popover(isPresented: $isPopoverPresented, arrowEdge: .trailing)"))
         XCTAssertFalse(tabLimits.contains("setSelectedTool"))
         // Limits no longer repeat as a scrolling section.
         XCTAssertFalse(dashboardView.contains("limitsStrip"))

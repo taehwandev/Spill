@@ -179,7 +179,7 @@ final class PreferencesWindowControllerTests: XCTestCase {
             clearSelection: {},
             updateAlias: { _, _ in }
         )
-        .frame(width: TokenMeteringDashboardView.sideColumnWidth, height: 640)
+        .frame(width: TokenMeteringDashboardView.inspectorWidth, height: 640)
 
         let hosting = NSHostingView(rootView: detailView)
         let window = NSWindow(
