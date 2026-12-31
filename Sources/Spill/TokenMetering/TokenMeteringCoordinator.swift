@@ -24,7 +24,8 @@ final class TokenMeteringCoordinator: NSObject {
     private lazy var dashboardLauncher = TokenMeteringDashboardLauncher()
     private(set) lazy var dashboardStore = TokenUsageDashboardStore(
         usageStore: usageStore,
-        collectionCoordinator: collectorCoordinator
+        collectionCoordinator: collectorCoordinator,
+        isPanelVisible: false
     )
     private var dashboardWindowController: TokenMeteringDashboardWindowController?
     var isFallbackDashboardVisible: Bool { dashboardWindowController?.isVisible == true }
@@ -32,7 +33,14 @@ final class TokenMeteringCoordinator: NSObject {
     private var isDashboardLaunchInProgress = false
     private var isSmokeTest = false
     private var isSpillPanelVisible = false
-    private var menuBarTokenDayStart: Date?
+    private struct MenuBarRead: Equatable {
+        let revision: UInt64
+        let start: Date
+        let end: Date
+        let tools: Set<TokenUsageAITool>
+        let scope: TokenUsageInputScope
+    }
+    private var menuBarRead: MenuBarRead?
     private var lastMenuBarTokenCollectionAt: Date?
     private var menuBarTokenRefreshGeneration = 0
     private var usageEventsDidChange: (@MainActor () -> Void)?
@@ -133,6 +141,7 @@ extension TokenMeteringCoordinator {
 
     func setSpillPanelVisible(_ isVisible: Bool) {
         isSpillPanelVisible = isVisible
+        dashboardStore.setPanelVisible(isVisible)
     }
 
     func requestCollection(reason: String) {
@@ -188,18 +197,22 @@ extension TokenMeteringCoordinator {
         guard force || shouldRefreshMenuBarTokenTotal else {
             return false
         }
-        guard force || menuBarTokenDayStart != dayStart else {
-            return false
-        }
-
-        menuBarTokenRefreshGeneration &+= 1
-        let refreshGeneration = menuBarTokenRefreshGeneration
         let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? now
         let visibleTools = visibleAITools ?? TokenUsageDashboardToolVisibility.visibleTools(
             hiddenTools: settings.hiddenTokenUsageAITools
         )
         let inputScope = settings.tokenUsageInputScope
         let usageStore = usageStore
+        // A forced refresh can also be an overlapping launch or display-mode
+        // request. Both display modes are already part of the same result.
+        let read = MenuBarRead(
+            revision: usageStore.dashboardDataRevision, start: dayStart, end: dayEnd,
+            tools: visibleTools, scope: inputScope
+        )
+        guard menuBarRead != read else { return false }
+        menuBarRead = read
+        menuBarTokenRefreshGeneration &+= 1
+        let refreshGeneration = menuBarTokenRefreshGeneration
         let totals = await Task.detached(priority: .utility) {
             usageStore.menuBarTokenTotals(
                 startingAt: dayStart,
@@ -213,10 +226,10 @@ extension TokenMeteringCoordinator {
             return false
         }
         guard let totals else {
+            menuBarRead = nil
             return false
         }
 
-        menuBarTokenDayStart = dayStart
         menuBarTokenTotal = totals.dailyTokens
         menuBarAllTimeTokenTotal = totals.allTimeTokens
         return true
@@ -336,6 +349,14 @@ extension TokenMeteringCoordinator {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.refreshMenuBarTokenTotalIfShown()
+            }
+            .store(in: &cancellables)
+
+        settings.$appLanguage
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] language in
+                self?.dashboardStore.setLanguage(.current(appLanguage: language))
             }
             .store(in: &cancellables)
 

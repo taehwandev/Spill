@@ -9,18 +9,21 @@ extension TokenUsageStore {
         endingBefore endDate: Date? = nil,
         dashboardToolsOnly: Bool,
         visibleTools: Set<TokenUsageAITool>? = nil,
-        database: OpaquePointer
-    ) -> TokenUsageDashboardSummary {
+        database: OpaquePointer,
+        failureObserver: TokenUsageQueryFailureObserver? = nil
+    ) -> TokenUsageDashboardSummary? {
+        let observer = failureObserver ?? TokenUsageQueryFailureObserver()
         guard let totals = loadDashboardCountAndTotalIfAvailable(
             startingAt: startDate,
             endingBefore: endDate,
             dashboardToolsOnly: dashboardToolsOnly,
             visibleTools: visibleTools,
-            database: database
+            database: database,
+            failureObserver: observer
         ) else {
-            return .empty
+            return nil
         }
-        return TokenUsageDashboardSummary(
+        let summary = TokenUsageDashboardSummary(
             eventCount: totals.eventCount,
             totalTokens: totals.totalTokens,
             exactFreshTotalTokens: totals.exactFreshTotalTokens,
@@ -30,7 +33,8 @@ extension TokenUsageStore {
                 endingBefore: endDate,
                 dashboardToolsOnly: dashboardToolsOnly,
                 visibleTools: visibleTools,
-                database: database
+                database: database,
+                failureObserver: observer
             ),
             taskTotals: loadGroupedTokenTotals(
                 column: "task_type",
@@ -38,16 +42,19 @@ extension TokenUsageStore {
                 endingBefore: endDate,
                 dashboardToolsOnly: dashboardToolsOnly,
                 visibleTools: visibleTools,
-                database: database
+                database: database,
+                failureObserver: observer
             ),
             sourceTotals: loadSourceTokenTotals(
                 startingAt: startDate,
                 endingBefore: endDate,
                 dashboardToolsOnly: dashboardToolsOnly,
                 visibleTools: visibleTools,
-                database: database
+                database: database,
+                failureObserver: observer
             )
         )
+        return observer.didFail ? nil : summary
     }
 
     func loadDashboardDateBounds(
@@ -285,7 +292,8 @@ extension TokenUsageStore {
         endingBefore endDate: Date? = nil,
         dashboardToolsOnly: Bool,
         visibleTools: Set<TokenUsageAITool>? = nil,
-        database: OpaquePointer
+        database: OpaquePointer,
+        failureObserver: TokenUsageQueryFailureObserver
     ) -> [String: Int] {
         let sql = """
         SELECT \(column), COALESCE(SUM(total_tokens), 0)
@@ -297,13 +305,16 @@ extension TokenUsageStore {
         guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK,
               let statement
         else {
+            failureObserver.markFailure()
             return [:]
         }
         defer { sqlite3_finalize(statement) }
         Self.bindDashboardDateRange(startingAt: startDate, endingBefore: endDate, statement: statement)
 
         var totals = [String: Int]()
-        while sqlite3_step(statement) == SQLITE_ROW {
+        var result = sqlite3_step(statement)
+        while result == SQLITE_ROW {
+            defer { result = sqlite3_step(statement) }
             guard let keyText = sqlite3_column_text(statement, 0) else {
                 continue
             }
@@ -313,6 +324,7 @@ extension TokenUsageStore {
             }
             totals[key] = Int(sqlite3_column_int64(statement, 1))
         }
+        if result != SQLITE_DONE { failureObserver.markFailure() }
         return totals
     }
 

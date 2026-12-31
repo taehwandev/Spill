@@ -443,6 +443,7 @@ extension TokenUsageStoreTests {
             try? FileManager.default.removeItem(at: storeDirectoryURL)
         }
 
+        store.noteDataChanged()
         await coordinator.refreshMenuBarTokenTotalAsync(now: now.addingTimeInterval(60), force: true)
 
         XCTAssertEqual(coordinator.menuBarTokenTotal, 150)
@@ -2741,7 +2742,7 @@ final class TokenUsageStoreTests: XCTestCase {
         XCTAssertTrue(appDelegate.contains("requestMenuBarTokenUsageCollectionIfNeeded()"))
         XCTAssertTrue(tokenMeteringCoordinator.contains("requestCollection(reason: \"menu_bar_status\")"))
         XCTAssertTrue(tokenMeteringCoordinator.contains("guard force || shouldRefreshMenuBarTokenTotal else"))
-        XCTAssertTrue(tokenMeteringCoordinator.contains("guard force || menuBarTokenDayStart != dayStart else"))
+        XCTAssertTrue(tokenMeteringCoordinator.contains("guard menuBarRead != read else"))
         XCTAssertTrue(dashboardStore.contains("distributedEventsDidChangeObserver"))
         XCTAssertTrue(dashboardStore.contains("TokenUsageStore.distributedEventsDidChangeNotification"))
         XCTAssertTrue(dashboardStore.contains("private var scheduledRefreshTask"))

@@ -847,7 +847,12 @@ Rules:
   while the user's refresh button and the deferred open-time refresh request
   `manual_refresh` so a tap or a fresh open never waits out the pacing floor.
 - Until a dashboard surface requests its first full snapshot load, store-change
-  notifications refresh only the panel and Glance summaries. The main process
+  notifications refresh only visible summaries. The main process defers panel
+  SQL while closed and requests the latest summary as opening begins. Repeated
+  requests reuse the same day bounds, data revision and visible tools when
+  the Glance input scope or panel language and advanced mode also match.
+  Both input scopes are in the panel summary. A failed read leaves the last
+  display intact and allows a retry on the next request. The main process
   holds a dashboard store solely for those summaries, so it must not pay for
   full snapshot SQL builds nobody reads; the dashboard helper (or the in-app
   fallback window) establishes the full-refresh contract with its first load

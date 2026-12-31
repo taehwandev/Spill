@@ -67,15 +67,27 @@ final class TokenUsageDashboardStore: ObservableObject {
     private let snapshotBuildQueue = DispatchQueue(label: "app.spill.token-dashboard.snapshot-build", qos: .userInitiated)
     private let snapshotBuildGate = TokenUsageDashboardSnapshotBuildGate()
     private let panelSummaryRefreshGate = TokenUsageDashboardSnapshotBuildGate()
+    private var isPanelVisible: Bool
+    private struct PanelRead: Equatable {
+        let revision: UInt64
+        let start: Date
+        let end: Date?
+        let tools: Set<TokenUsageAITool>?
+        let advanced: Bool
+        let language: TokenMeteringLanguage
+    }
+    private var panelRead: (key: PanelRead, generation: Int, pending: Bool)?
 
     init(
         usageStore: TokenUsageStore,
         collectionCoordinator: AnyObject? = nil,
         loadsInitialPanelSummary: Bool = true,
+        isPanelVisible: Bool = true,
         notificationCenter: NotificationCenter = .default,
         distributedNotificationCenter: NotificationCenter = DistributedNotificationCenter.default()
     ) {
         self.usageStore = usageStore
+        self.isPanelVisible = isPanelVisible
         self.notificationCenter = notificationCenter
         self.distributedNotificationCenter = distributedNotificationCenter
         eventsDidChangeObserver = notificationCenter.addObserver(
@@ -400,12 +412,36 @@ extension TokenUsageDashboardStore {
         }
     }
 
+    func setPanelVisible(_ visible: Bool) {
+        guard isPanelVisible != visible else { return }
+        isPanelVisible = visible
+        if visible {
+            refreshPanelSummary()
+        } else if let read = panelRead, read.pending,
+                  panelSummaryRefreshGate.isCurrent(read.generation) {
+            panelSummaryRefreshGate.next()
+        }
+    }
+
     func refreshPanelSummary() {
-        let generation = panelSummaryRefreshGate.next()
+        guard isPanelVisible else { return }
         let request = snapshotBuildRequest()
         let usageStore = usageStore
+        let start = request.calendar.startOfDay(for: request.now)
+        let key = PanelRead(
+            revision: usageStore.dashboardDataRevision, start: start,
+            end: request.calendar.date(byAdding: .day, value: 1, to: start),
+            tools: request.visibleAITools, advanced: request.showAdvancedTools, language: request.language
+        )
+        let gate = panelSummaryRefreshGate
+        // A full dashboard refresh advances this same generation. Never reuse
+        // a panel result after another writer replaced the displayed summary.
+        if let read = panelRead, read.key == key, gate.isCurrent(read.generation) { return }
+        let generation = gate.next()
+        panelRead = (key, generation, true)
 
         snapshotBuildQueue.async { [weak self] in
+            guard gate.isCurrent(generation) else { return }
             let panelSummary = Self.loadPanelSummaryIfAvailable(from: usageStore, for: request)
 
             DispatchQueue.main.async { [weak self] in
@@ -414,9 +450,11 @@ extension TokenUsageDashboardStore {
                 }
 
                 guard let panelSummary else {
+                    self.panelRead = nil
                     return
                 }
 
+                self.panelRead?.pending = false
                 if self.panelSummary != panelSummary {
                     self.panelSummary = panelSummary
                 }
@@ -428,6 +466,7 @@ extension TokenUsageDashboardStore {
     }
 
     private func scheduleRefresh(trackLiveUpdates: Bool = true) {
+        guard isPanelVisible || hasSnapshotConsumer else { return }
         scheduledRefreshTask?.cancel()
         scheduledRefreshTask = Task { @MainActor [weak self] in
             do {

@@ -155,7 +155,7 @@ extension TokenUsageStore {
             return loadDashboardSummary(
                 dashboardToolsOnly: dashboardToolsOnly,
                 database: database
-            )
+            ) ?? .empty
         }
     }
 
@@ -180,11 +180,11 @@ extension TokenUsageStore {
                 dashboardToolsOnly: dashboardToolsOnly,
                 visibleTools: visibleTools,
                 database: database
-            )
+            ) ?? .empty
         }
     }
 
-    /// Returns nil when the database cannot produce even its primary count/total query.
+    /// Returns nil when any of the summary queries fails.
     /// Callers that already have a rendered summary can preserve it instead of replacing it
     /// with the indistinguishable empty snapshot used for a valid zero-event range.
     func dashboardSummaryIfAvailable(
@@ -200,23 +200,13 @@ extension TokenUsageStore {
         // and read the panel summary inside the same transaction as the rest of the snapshot,
         // rather than on a second connection that could observe a different WAL commit point.
         withDatabaseConnection(database, default: nil) { database -> TokenUsageDashboardSummary? in
-            guard loadDashboardCountAndTotalIfAvailable(
+            loadDashboardSummary(
                 startingAt: startDate,
                 endingBefore: endDate,
                 dashboardToolsOnly: dashboardToolsOnly,
                 visibleTools: visibleTools,
                 database: database,
                 failureObserver: failureObserver
-            ) != nil else {
-                return nil
-            }
-
-            return loadDashboardSummary(
-                startingAt: startDate,
-                endingBefore: endDate,
-                dashboardToolsOnly: dashboardToolsOnly,
-                visibleTools: visibleTools,
-                database: database
             )
         }
     }
