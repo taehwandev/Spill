@@ -11,6 +11,8 @@ struct SpillBarView: View {
     @ObservedObject var windowActionStore: WindowActionStore
     @ObservedObject var sleepGuard: SleepGuardController
     @ObservedObject var updateStore: UpdateCheckStore
+    /// Reports the laid out height of the scrollable content, so the panel can be sized to it.
+    let contentHeightChanged: (CGFloat) -> Void
     let settingsAction: () -> Void
     let tokenMeteringDetailAction: () -> Void
     @State private var hoveredStatusModule: SpillStatusModule? = nil
@@ -56,7 +58,9 @@ struct SpillBarView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .top)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height, action: contentHeightChanged)
         }
+        .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(
             Color(nsColor: NSColor(name: nil) { appearance in

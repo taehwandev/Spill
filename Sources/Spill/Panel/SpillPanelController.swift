@@ -7,6 +7,9 @@ import SwiftUI
 final class SpillPanelController: NSObject, NSWindowDelegate {
     private let dismissController = SpillPanelDismissController()
     private let layout = SpillPanelLayout()
+    private let visibleFrameOverride: NSRect?
+    /// Laid out height of the panel content; nil until the SwiftUI tree has reported it.
+    private var measuredContentHeight: CGFloat?
     private let settings: SpillSettings
     private let panelStore: PanelStore
     private let sleepGuard: SleepGuardController
@@ -44,6 +47,7 @@ final class SpillPanelController: NSObject, NSWindowDelegate {
         windowActionStore: WindowActionStore = WindowActionStore(), updateStore: UpdateCheckStore = UpdateCheckStore(),
         sleepGuard: SleepGuardController,
         idleReleaseDelay: Duration = .seconds(60),
+        visibleFrameOverride: NSRect? = nil,
         visibilityChanged: @escaping (Bool) -> Void = { _ in },
         settingsAction: @escaping () -> Void = {},
         tokenMeteringDetailAction: @escaping () -> Void = {}
@@ -58,6 +62,7 @@ final class SpillPanelController: NSObject, NSWindowDelegate {
         self.updateStore = updateStore
         self.sleepGuard = sleepGuard
         self.idleReleaseDelay = idleReleaseDelay
+        self.visibleFrameOverride = visibleFrameOverride
         self.visibilityChanged = visibilityChanged
         self.settingsAction = settingsAction
         self.tokenMeteringDetailAction = tokenMeteringDetailAction
@@ -146,6 +151,8 @@ extension SpillPanelController {
         idleReleaseTask?.cancel()
         idleReleaseTask = nil
         let panel = ensurePanel()
+        // Lay the content out first so the panel opens at its measured height instead of resizing afterwards.
+        panel.contentView?.layoutSubtreeIfNeeded()
         let finalFrame = panelFrame()
         let startFrame = finalFrame.offsetBy(dx: 0, dy: 8)
 
@@ -227,6 +234,7 @@ extension SpillPanelController {
         panel.orderOut(nil)
         panel.contentView = nil
         panelVisualEffectView = nil
+        measuredContentHeight = nil
         self.panel = nil
     }
 }
@@ -278,12 +286,17 @@ extension SpillPanelController {
                 tokenUsageDashboardStore: tokenUsageDashboardStore,
                 windowActionStore: windowActionStore,
                 sleepGuard: sleepGuard,
-                updateStore: updateStore
-            ) { [weak self] in
-                self?.settingsAction()
-            } tokenMeteringDetailAction: { [weak self] in
-                self?.tokenMeteringDetailAction()
-            }
+                updateStore: updateStore,
+                contentHeightChanged: { [weak self] height in
+                    self?.contentHeightDidChange(height)
+                },
+                settingsAction: { [weak self] in
+                    self?.settingsAction()
+                },
+                tokenMeteringDetailAction: { [weak self] in
+                    self?.tokenMeteringDetailAction()
+                }
+            )
         )
         hostingView.translatesAutoresizingMaskIntoConstraints = false
         hostingView.layer?.backgroundColor = NSColor.clear.cgColor
@@ -305,7 +318,7 @@ extension SpillPanelController {
 extension SpillPanelController {
     private func panelFrame() -> NSRect {
         let screen = screenForAnchor() ?? panel?.screen ?? NSScreen.main ?? NSScreen.screens.first
-        let visibleFrame = layout.visibleFrame(forScreen: screen)
+        let visibleFrame = visibleFrameOverride ?? layout.visibleFrame(forScreen: screen)
         let fallback = layout.defaultFrame(
             in: visibleFrame,
             screen: screen,
@@ -319,7 +332,7 @@ extension SpillPanelController {
     private func preferredPanelSize(in visibleFrame: NSRect) -> NSSize {
         let state = currentPanelState()
 
-        return SpillPanelContentSizer.preferredSize(
+        let estimate = SpillPanelContentSizer.preferredSize(
             statusModuleCount: state.visibleStatusModules.count,
             showsTokenMetering: true,
             windowActionCount: windowActionStore.actions.count,
@@ -327,6 +340,22 @@ extension SpillPanelController {
             showsUpdateBanner: updateStore.showsDashboardUpdateStatus,
             sectionSpacing: settings.panelSectionSpacing
         )
+        // The estimate only covers the frame the panel is created with, before anything is laid out.
+        guard let measuredContentHeight else {
+            return estimate
+        }
+
+        return NSSize(
+            width: estimate.width,
+            height: SpillPanelContentSizer.boundedHeight(measuredContentHeight, visibleFrame: visibleFrame)
+        )
+    }
+
+    private func contentHeightDidChange(_ height: CGFloat) {
+        guard height > 0, height != measuredContentHeight else { return }
+        measuredContentHeight = height
+        // Deferred: resizing the window from inside its own layout pass is not allowed.
+        schedulePanelResize()
     }
 
     private func currentPanelState() -> PanelState {

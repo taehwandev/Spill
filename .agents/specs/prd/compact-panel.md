@@ -19,6 +19,9 @@
   continuous rounded outline as the visible panel border. No rectangular
   translucent material may remain in the four outer corners.
 - Height target: 120-180px for MVP.
+- The panel opens at the laid out height of its content. Only when that exceeds
+  the screen's usable height is the panel capped there and scrolls; content that
+  fits neither scrolls nor bounces.
 - Sections:
   - Status Strip
   - AI Strip
