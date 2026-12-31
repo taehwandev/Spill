@@ -5,56 +5,56 @@ struct MenuBarPreferencesSection: View {
     let language: SpillAppLanguage
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
+            MenuBarLivePreviewStrip(
+                settings: settings,
+                language: language
+            )
+
             PreferenceCard(title: t(.menuBarIconAnimation), symbolName: "paintpalette.fill", iconColor: .pink) {
-                VStack(alignment: .leading, spacing: 14) {
-                    Toggle(t(.useSpillAnimation), isOn: $settings.useSpillAnimation)
-                        .font(.system(size: 13, weight: .medium))
+                VStack(alignment: .leading, spacing: 12) {
+                    MenuBarTriggerIconGallery(
+                        selection: $settings.menuBarTriggerIconStyle,
+                        isAnimated: settings.useSpillAnimation,
+                        language: language
+                    )
+
+                    Text(settings.menuBarTriggerIconStyle.subtitle(appLanguage: language))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     Divider()
-                        .background(Color.primary.opacity(0.04))
+                        .background(Color.primary.opacity(0.06))
 
-                    menuBarTriggerIconControl
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(t(.useSpillAnimation))
+                                .font(.callout.weight(.medium))
+                                .foregroundStyle(.primary)
+                            Text(t(.useSpillAnimationDetail))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        Spacer(minLength: 8)
+
+                        Toggle(t(.useSpillAnimation), isOn: $settings.useSpillAnimation)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                    }
                 }
             }
 
             PreferenceCard(title: t(.clockAreaStatus), symbolName: "menubar.rectangle", iconColor: .teal) {
                 ClockAreaStatusPreferencesSection(settings: settings)
             }
-        }
-    }
 
-    private var menuBarTriggerIconControl: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(t(.menuBarTriggerIcon))
-                    .font(.system(size: 12, weight: .bold))
-                Spacer()
-                Text(settings.menuBarTriggerIconStyle.title)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+            PreferenceCard(title: t(.clockAreaLayoutAndStyle), symbolName: "slider.horizontal.3", iconColor: .blue) {
+                ClockAreaLayoutPreferencesSection(settings: settings)
             }
-
-            if MenuBarTriggerIconStyle.selectableCases.count > 1 {
-                Picker(t(.menuBarTriggerIcon), selection: $settings.menuBarTriggerIconStyle) {
-                    ForEach(MenuBarTriggerIconStyle.selectableCases) { style in
-                        Text(style.title).tag(style)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-            }
-
-            MenuBarTriggerIconPreview(
-                style: settings.menuBarTriggerIconStyle,
-                isAnimated: settings.useSpillAnimation
-            )
-
-            Text(settings.menuBarTriggerIconStyle.subtitle)
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

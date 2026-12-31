@@ -46,22 +46,80 @@ Caffeine remains part of the main surface. Only compact split mode may render it
 as trigger state or a compact badge on the Main trigger instead of a separate
 chip in the main item. System and AI values use their own compact status items
 only when the user enables split groups.
-`MenuBarTriggerIconStyle` owns the Main trigger mark: the droplet remains the
-default, and the characters (cat, bunny, fish) are alternate user-selected
-marks. `MenuBarTriggerIconCharacterRenderer` draws each as a monochrome
-template glyph, so AppKit tints it to the menu bar like an SF Symbol, with the
-eyes cut out as holes. Only a silhouette survives 13pt, so identity comes from
-the outline: the cat is a sitting side profile with pointed ears and a raised
-tail, the bunny has long ears, the fish has a V tail and back fin. The bunny and
-fish move one body part per `TriggerIconAnimator` burst and are at rest at phase
-0. The cat uses the animator's continuous loop (`start(loopsContinuously:)`):
-one frame timer at a fixed 12fps, four tail sways and one blink per loop, and
-combined load only scales the phase step (eased, 1x–3x), never the frame rate,
-so faster motion adds no redraws and cannot feed back into the load it reads.
-The loop pauses on display sleep or an inactive session. Their raw
-values (`drop_cat`, …) are new, so the retired `cat`, `liquid` and
-`symbolized_s` values normalize to the droplet. The Spill animation setting,
-not system "Reduce motion", decides whether triggers move.
+`MenuBarTriggerIconStyle` owns the Main trigger mark across eight options:
+four full-color kittens (`kitten_cream`, `kitten_cheese`, `kitten_gray`,
+`kitten_calico`), the brand droplet (`spill`), and three monochrome silhouettes
+(`drop_cat`, `drop_bunny`, `drop_fish`).
+`MenuBarTriggerIconKittenRenderer` draws each color kitten into an unflipped
+`26 × 18 pt` vector context (`isTemplate = false`) over a 72-frame (6.0s at
+12fps) seamless loop. `MenuBarTriggerIconRenderer` keys color kittens by their
+exact quantized `PoseState`, so identical rest or sleeping frames return the
+same `NSImage` instance. `TriggerIconAnimator` drives color kittens in
+`.scheduledCycle` mode: it runs its 12fps frame timer only across frames where
+the pose changes, sleeps the frame timer behind a single one-shot wake timer
+across identical rest/nap spans, and pauses on display sleep or an inactive
+session. `MenuBarMetricChipView` and `MenuBarMainTriggerChipView` also guard
+`image !==` before reassigning `NSImageView.image` so unchanged frames never
+trigger redundant AppKit status-item snapshots. Color kitten triggers widen the
+Main trigger chip from `24pt` to `30pt` (and grouped Main+Caffeine from `42pt`
+to `50pt`) while keeping vertical centering and Auto Layout-derived click hit
+targets aligned with adjacent text, sparklines, and Caffeine.
+`MenuBarTriggerIconCharacterRenderer` continues to draw the three monochrome
+silhouettes as square template glyphs (`isTemplate = true`) tinted by AppKit
+like SF Symbols: the bunny and fish move during `TriggerIconAnimator` bursts
+and return to rest at phase 0, while the monochrome cat uses
+`.continuousLoop` (fixed 12fps, four tail sways and one blink per loop, load
+scaling only the phase step 1x–3x, pausing on display sleep or inactive
+session). All new raw values are distinct from the retired `cat`, `liquid`, and
+`symbolized_s` values, which continue to normalize to `.spill`. Fresh
+installations (detected in `SpillSettings.init` via
+`SpillSettings.hasPersistedInstallationMarkers(in:)` before one-time migrations
+write keys) default to `.kittenCream` and persist it once; existing
+installations with no saved `menuBarTriggerIconStyle` resolve to `.spill` and
+persist it. The Spill animation setting, not system "Reduce motion", decides
+whether triggers move.
+
+Settings impact map (`menuBarTriggerIconStyle` and Menu Bar Preferences tab):
+
+- Persistence owner and default/migration behavior: `SpillSettings` owns
+  `menuBarTriggerIconStyle` in `UserDefaults`. Fresh installs with no Spill
+  marker keys prior to `SpillSettings.init` migrations default to
+  `kitten_cream` and persist that initial value; existing installs without a
+  saved `menuBarTriggerIconStyle` keep `spill` and persist it; retired (`cat`,
+  `liquid`, `symbolized_s`) and unknown values continue to normalize to
+  `spill`. Existing `useSpillAnimation` and clock-area settings keep their keys
+  and defaults unchanged.
+- Reading processes: main Spill process only (`PreferencesView` /
+  `MenuBarPreferencesSection`, `MenuBarAppearanceObservation`,
+  `StatusItemController`). The standalone `Spill - AI Token Metering` helper
+  does not read `menuBarTriggerIconStyle`.
+- Propagation transport: main-process `@Published` / Combine via
+  `MenuBarAppearanceObservation` triggering `StatusItemController.refresh()`.
+  No distributed notification, polling loop, extra timer, collector, or network
+  sync path is added.
+- Refresh/invalidation trigger and expected latency: saving a selection in the
+  Menu Bar Preferences gallery publishes immediately on the main run loop and
+  updates the live menu bar trigger without restart, reopen, manual refresh, or
+  waiting for a system-status tick.
+- Surface impact:
+  1. Preferences: **affected** — Menu Bar tab replaces the text picker and
+     duplicate previews with one unified live menu bar preview
+     (`MenuBarLivePreviewStrip`, using real colors and `TriggerIconAnimator`
+     speeds) and a 4×2 visual icon gallery (`MenuBarTriggerIconGallery`), and
+     splits clock-area controls into Display Items and Layout & Text cards. No
+     other Preferences tabs are changed.
+  2. Main-process compact Spill Panel (general dashboard): **not applicable** —
+     the panel brand lockup always displays the brand droplet
+     (`SpillBrandLockupView(markStyle: .spill)`) regardless of trigger choice.
+  3. Separate `Spill - AI Token Metering` dashboard helper: **not applicable**
+     — does not read or render `menuBarTriggerIconStyle`.
+  4. Clock-adjacent menu bar status surface: **affected** — the Main trigger
+     renders the chosen icon and adjusts Main chip width while preserving
+     alignment and hit targets for Caffeine, System, and AI status items.
+  5. Web dashboard, Private Usage Upload, sync payloads, and agent-facing
+     summaries: **not applicable** — trigger icon choice is a local-only UI
+     preference excluded from token storage, upload payloads, web sync, and
+     agent summaries.
 
 Rationale:
 

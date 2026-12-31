@@ -9,7 +9,9 @@ final class MenuBarStatusContentView: NSView {
     private static let triggerChipHeight: CGFloat = 20
     private static let iconOnlyChipWidth: CGFloat = 20
     private static let triggerChipWidth: CGFloat = 24
+    private static let wideTriggerChipWidth: CGFloat = 30
     private static let mainWithCaffeineChipWidth: CGFloat = 42
+    private static let wideMainWithCaffeineChipWidth: CGFloat = 50
     private static let compactStackChipMinWidth: CGFloat = 32
     private static let compactStackHorizontalPadding: CGFloat = 12
     fileprivate static let compactStackIconSize: CGFloat = 7
@@ -278,8 +280,10 @@ extension MenuBarStatusContentView {
         switch descriptor {
         case let .single(segment):
             return chipWidth(for: segment, textFontSize: textFontSize, textIsBold: textIsBold)
-        case let .main(_, caffeine):
-            return caffeine == nil ? triggerChipWidth : mainWithCaffeineChipWidth
+        case let .main(trigger, caffeine):
+            return caffeine == nil
+                ? triggerChipWidth(for: trigger)
+                : mainWithCaffeineChipWidth(for: trigger)
         case let .compactStack(segments):
             return compactStackChipWidth(for: segments, textFontSize: textFontSize, textIsBold: textIsBold)
         case let .vertical(segment):
@@ -412,13 +416,27 @@ extension MenuBarStatusContentView {
         }
     }
 
+    private static func triggerChipWidth(for segment: MenuBarStatusSegment) -> CGFloat {
+        if case let .trigger(style) = segment.visualStyle, style.isColorKitten {
+            return wideTriggerChipWidth
+        }
+        return triggerChipWidth
+    }
+
+    private static func mainWithCaffeineChipWidth(for trigger: MenuBarStatusSegment) -> CGFloat {
+        if case let .trigger(style) = trigger.visualStyle, style.isColorKitten {
+            return wideMainWithCaffeineChipWidth
+        }
+        return mainWithCaffeineChipWidth
+    }
+
     private static func chipWidth(
         for segment: MenuBarStatusSegment,
         textFontSize: CGFloat,
         textIsBold: Bool
     ) -> CGFloat {
         if segment.kind == .trigger {
-            return triggerChipWidth
+            return triggerChipWidth(for: segment)
         }
 
         guard !segment.value.isEmpty else {
@@ -607,15 +625,24 @@ extension MenuBarMainTriggerChipView {
                size: 18
            )
         {
-            triggerIconView.image = image
-            triggerIconView.symbolConfiguration = nil
+            if triggerIconView.image !== image {
+                triggerIconView.image = image
+            }
+            if triggerIconView.symbolConfiguration != nil {
+                triggerIconView.symbolConfiguration = nil
+            }
         } else {
-            triggerIconView.image = MenuBarSymbolImageCache.image(
+            let image = MenuBarSymbolImageCache.image(
                 named: trigger.symbolName,
                 accessibilityDescription: trigger.title,
                 pointSize: 15.5
             )
-            triggerIconView.symbolConfiguration = nil
+            if triggerIconView.image !== image {
+                triggerIconView.image = image
+            }
+            if triggerIconView.symbolConfiguration != nil {
+                triggerIconView.symbolConfiguration = nil
+            }
         }
 
         guard let caffeine else {
@@ -624,12 +651,17 @@ extension MenuBarMainTriggerChipView {
 
         caffeineIconView.translatesAutoresizingMaskIntoConstraints = false
         caffeineIconView.imageScaling = .scaleProportionallyDown
-        caffeineIconView.image = MenuBarSymbolImageCache.image(
+        let caffeineImage = MenuBarSymbolImageCache.image(
             named: caffeine.symbolName,
             accessibilityDescription: caffeine.title,
             pointSize: 13.5
         )
-        caffeineIconView.symbolConfiguration = nil
+        if caffeineIconView.image !== caffeineImage {
+            caffeineIconView.image = caffeineImage
+        }
+        if caffeineIconView.symbolConfiguration != nil {
+            caffeineIconView.symbolConfiguration = nil
+        }
     }
 
     private func configureBadge() {
@@ -645,27 +677,36 @@ extension MenuBarMainTriggerChipView {
         badgeLabel.setContentHuggingPriority(.required, for: .horizontal)
     }
 
+    private var triggerIconWidth: CGFloat {
+        if case let .trigger(style) = trigger.visualStyle {
+            return style.iconSize(forHeight: 18).width
+        }
+        return 18
+    }
+
     private func installSubviews() {
         addSubview(triggerIconView)
+        let iconWidth = triggerIconWidth
 
         if caffeine == nil {
             NSLayoutConstraint.activate([
                 triggerIconView.centerXAnchor.constraint(equalTo: centerXAnchor),
                 triggerIconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-                triggerIconView.widthAnchor.constraint(equalToConstant: 18),
+                triggerIconView.widthAnchor.constraint(equalToConstant: iconWidth),
                 triggerIconView.heightAnchor.constraint(equalToConstant: 18)
             ])
             return
         }
 
         addSubview(caffeineIconView)
+        let isWideTrigger = iconWidth > 18
         NSLayoutConstraint.activate([
             triggerIconView.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 15),
             triggerIconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            triggerIconView.widthAnchor.constraint(equalToConstant: 18),
+            triggerIconView.widthAnchor.constraint(equalToConstant: iconWidth),
             triggerIconView.heightAnchor.constraint(equalToConstant: 18),
 
-            caffeineIconView.centerXAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            caffeineIconView.centerXAnchor.constraint(equalTo: trailingAnchor, constant: isWideTrigger ? -12 : -14),
             caffeineIconView.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 0.5),
             caffeineIconView.widthAnchor.constraint(equalToConstant: 16),
             caffeineIconView.heightAnchor.constraint(equalToConstant: 16)

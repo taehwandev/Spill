@@ -577,10 +577,11 @@ final class TokenUsageStoreTests: XCTestCase {
         XCTAssertTrue(dashboardView.contains("markStyle: nil"))
         XCTAssertFalse(dashboardView.contains("Image(systemName: \"chart.bar.xaxis\")"))
 
-        let clockAreaPreferences = try Self.source(named: "ClockAreaStatusPreferencesSection.swift")
-        let clockAreaPreview = try Self.source(named: "ClockAreaStatusPreviewSupport.swift")
-        XCTAssertTrue(clockAreaPreferences.contains("triggerStyle: settings.menuBarTriggerIconStyle"))
-        XCTAssertTrue(clockAreaPreview.contains("MenuBarTriggerIconRenderer.image("))
+        let livePreviewStrip = try Self.source(named: "MenuBarLivePreviewStrip.swift")
+        let iconGallery = try Self.source(named: "MenuBarTriggerIconGallery.swift")
+        XCTAssertTrue(livePreviewStrip.contains("settings.menuBarTriggerIconStyle"))
+        XCTAssertTrue(livePreviewStrip.contains("MenuBarTriggerIconRenderer.image("))
+        XCTAssertTrue(iconGallery.contains("MenuBarTriggerIconRenderer.image("))
     }
 
     func testBrandResourceBundleResolverUsesPackagedAppResourceLocationBeforeDebugFallback() {

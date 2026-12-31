@@ -45,17 +45,26 @@ final class MenuBarMetricChipView: NSView {
                size: iconSize
            )
         {
-            iconView.image = image
-            iconView.symbolConfiguration = nil
+            if iconView.image !== image {
+                iconView.image = image
+            }
+            if iconView.symbolConfiguration != nil {
+                iconView.symbolConfiguration = nil
+            }
             return
         }
 
-        iconView.image = MenuBarSymbolImageCache.image(
+        let image = MenuBarSymbolImageCache.image(
             named: resolvedSymbolName,
             accessibilityDescription: segment.title,
             pointSize: symbolPointSize
         )
-        iconView.symbolConfiguration = nil
+        if iconView.image !== image {
+            iconView.image = image
+        }
+        if iconView.symbolConfiguration != nil {
+            iconView.symbolConfiguration = nil
+        }
     }
 
     /// This view is torn down and rebuilt almost every refresh, so it must not own the

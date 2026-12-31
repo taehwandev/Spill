@@ -56,7 +56,7 @@ extension StatusItemController {
         let style = settings.menuBarTriggerIconStyle
         let shouldAnimate = settings.useSpillAnimation && style.animates
         if shouldAnimate {
-            TriggerIconAnimator.shared.start(loopsContinuously: style.loopsContinuously)
+            TriggerIconAnimator.shared.start(for: style)
             TriggerIconAnimator.shared.noteUsageRatio(usageRatio)
         } else {
             TriggerIconAnimator.shared.stop()

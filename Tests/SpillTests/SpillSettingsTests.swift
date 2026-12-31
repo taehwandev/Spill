@@ -23,7 +23,7 @@ final class SpillSettingsTests: XCTestCase {
         XCTAssertEqual(settings.menuBarStatusHighlightThreshold, .seventy)
         XCTAssertEqual(settings.menuBarStatusFontSize, 13.5)
         XCTAssertFalse(settings.menuBarStatusTextBold)
-        XCTAssertEqual(settings.menuBarTriggerIconStyle, .spill)
+        XCTAssertEqual(settings.menuBarTriggerIconStyle, .kittenCream)
         XCTAssertEqual(settings.sleepGuardDefaultDuration, .fifteenMinutes)
         XCTAssertFalse(settings.sleepGuardAllowsIndefinite)
         XCTAssertFalse(settings.sleepGuardShowsRemainingInMenuBar)
@@ -624,18 +624,41 @@ final class SpillSettingsTests: XCTestCase {
     }
 
     func testMenuBarTriggerIconStylesExposeBrandSymbolOptions() {
-        XCTAssertEqual(MenuBarTriggerIconStyle.selectableCases, [.spill, .dropCat, .dropBunny, .dropFish])
+        XCTAssertEqual(
+            MenuBarTriggerIconStyle.selectableCases,
+            [.kittenCream, .kittenCheese, .kittenGray, .kittenCalico, .spill, .dropCat, .dropBunny, .dropFish]
+        )
+        XCTAssertEqual(MenuBarTriggerIconStyle.selectableCases.count, 8)
+        XCTAssertEqual(MenuBarTriggerIconStyle.normalized(rawValue: "kitten_cream"), .kittenCream)
+        XCTAssertEqual(MenuBarTriggerIconStyle.normalized(rawValue: "kitten_cheese"), .kittenCheese)
+        XCTAssertEqual(MenuBarTriggerIconStyle.normalized(rawValue: "kitten_gray"), .kittenGray)
+        XCTAssertEqual(MenuBarTriggerIconStyle.normalized(rawValue: "kitten_calico"), .kittenCalico)
         XCTAssertEqual(MenuBarTriggerIconStyle.normalized(rawValue: "drop_cat"), .dropCat)
+        XCTAssertEqual(MenuBarTriggerIconStyle.normalized(rawValue: "drop_bunny"), .dropBunny)
+        XCTAssertEqual(MenuBarTriggerIconStyle.normalized(rawValue: "drop_fish"), .dropFish)
         XCTAssertEqual(MenuBarTriggerIconStyle.dropCat.character, .cat)
+        XCTAssertEqual(MenuBarTriggerIconStyle.kittenCream.kittenPose, .cream)
         XCTAssertNil(MenuBarTriggerIconStyle.spill.character)
-        XCTAssertEqual(MenuBarTriggerIconStyle.spill.title, "Drop")
+        XCTAssertNil(MenuBarTriggerIconStyle.spill.kittenPose)
+        XCTAssertEqual(MenuBarTriggerIconStyle.spill.title(appLanguage: .english), "Drop")
         XCTAssertTrue(MenuBarTriggerIconStyle.spill.usesCustomRenderer)
         XCTAssertTrue(MenuBarTriggerIconStyle.dropCat.usesCustomRenderer)
-        XCTAssertEqual(MenuBarTriggerIconStyle.dropCat.title, "Cat")
+        XCTAssertTrue(MenuBarTriggerIconStyle.kittenCream.usesCustomRenderer)
+        XCTAssertEqual(MenuBarTriggerIconStyle.dropCat.title(appLanguage: .english), "Cat")
+        XCTAssertEqual(MenuBarTriggerIconStyle.kittenCream.title(appLanguage: .korean), "크림")
+        XCTAssertEqual(MenuBarTriggerIconStyle.kittenCheese.title(appLanguage: .korean), "치즈")
+        XCTAssertEqual(MenuBarTriggerIconStyle.kittenGray.title(appLanguage: .korean), "회색")
+        XCTAssertEqual(MenuBarTriggerIconStyle.kittenCalico.title(appLanguage: .korean), "삼색")
+        XCTAssertEqual(MenuBarTriggerIconStyle.kittenCream.title(appLanguage: .japanese), "クリーム")
+        XCTAssertFalse(MenuBarTriggerIconStyle.dropCat.subtitle(appLanguage: .korean).contains("가끔 꼬리를"))
+        XCTAssertTrue(MenuBarTriggerIconStyle.dropCat.subtitle(appLanguage: .korean).contains("계속"))
+        XCTAssertTrue(MenuBarTriggerIconStyle.dropCat.subtitle(appLanguage: .english).contains("continuously"))
         XCTAssertEqual(MenuBarTriggerIconStyle.normalized(rawValue: "spill"), .spill)
         XCTAssertEqual(MenuBarTriggerIconStyle.normalized(rawValue: "symbolized_s"), .spill)
         XCTAssertEqual(MenuBarTriggerIconStyle.normalized(rawValue: "cat"), .spill)
         XCTAssertEqual(MenuBarTriggerIconStyle.normalized(rawValue: "liquid"), .spill)
+        XCTAssertEqual(MenuBarTriggerIconStyle.normalized(rawValue: "unknown_value"), .spill)
+        XCTAssertEqual(MenuBarTriggerIconStyle.normalized(rawValue: nil), .spill)
 
         let defaults = makeDefaults()
         defaults.set("drop_bunny", forKey: "menuBarTriggerIconStyle")
@@ -643,6 +666,55 @@ final class SpillSettingsTests: XCTestCase {
         let settings = SpillSettings(defaults: defaults)
 
         XCTAssertEqual(settings.menuBarTriggerIconStyle, .dropBunny)
+    }
+
+    func testFreshInstallDefaultsToCreamKittenAndPersistsAcrossReload() {
+        let defaults = makeDefaults()
+        let settings = SpillSettings(defaults: defaults)
+
+        XCTAssertEqual(settings.menuBarTriggerIconStyle, .kittenCream)
+        XCTAssertEqual(defaults.string(forKey: "menuBarTriggerIconStyle"), "kitten_cream")
+
+        let reloaded = SpillSettings(defaults: defaults)
+        XCTAssertEqual(reloaded.menuBarTriggerIconStyle, .kittenCream)
+    }
+
+    func testExistingInstallWithoutSavedTriggerStyleKeepsDroplet() {
+        let markerCases: [(String, Any)] = [
+            ("sleepGuardDisplayAwakeDefaultMigrated", true),
+            ("statusModuleNetworkDefaultEnabledMigrated", true),
+            ("menuBarMetricPresentationStyles", ["cpu": "text", "memory": "text", "network": "text"]),
+            ("NSStatusItem Visible dev.spill.status-trigger", true),
+            ("appLanguage", "ko")
+        ]
+
+        for (key, value) in markerCases {
+            let defaults = makeDefaults()
+            defaults.set(value, forKey: key)
+
+            let settings = SpillSettings(defaults: defaults)
+
+            XCTAssertEqual(
+                settings.menuBarTriggerIconStyle,
+                .spill,
+                "Existing install marked by \(key) must preserve droplet default"
+            )
+            XCTAssertEqual(defaults.string(forKey: "menuBarTriggerIconStyle"), "spill")
+            XCTAssertEqual(SpillSettings(defaults: defaults).menuBarTriggerIconStyle, .spill)
+        }
+    }
+
+    func testRetiredAndInvalidTriggerValuesNormalizeToDropletEvenWithoutOtherKeys() {
+        for rawValue in ["cat", "liquid", "symbolized_s", "bad-trigger"] {
+            let defaults = makeDefaults()
+            defaults.set(rawValue, forKey: "menuBarTriggerIconStyle")
+            let settings = SpillSettings(defaults: defaults)
+            XCTAssertEqual(settings.menuBarTriggerIconStyle, .spill, "Raw value \(rawValue) must normalize to droplet")
+        }
+
+        let nonStringDefaults = makeDefaults()
+        nonStringDefaults.set(42, forKey: "menuBarTriggerIconStyle")
+        XCTAssertEqual(SpillSettings(defaults: nonStringDefaults).menuBarTriggerIconStyle, .spill)
     }
 
     func testWindowActionShortcutsPersistAndResolveConflicts() {

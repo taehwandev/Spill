@@ -83,6 +83,7 @@ final class MenuBarAppearanceObservationTests: XCTestCase {
     #if DEBUG
     func testAnimationToggleStopsAndRestartsWithoutAPeriodicStatusLoop() async {
         let settings = SpillSettings(defaults: makeDefaults())
+        settings.menuBarTriggerIconStyle = .spill
         settings.enabledMenuBarStatusItems = []
         XCTAssertNil(SystemStatusRefreshCoordinator.interval(
             isPanelVisible: false, hasMenuBarItems: false,

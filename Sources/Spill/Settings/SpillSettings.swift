@@ -212,6 +212,8 @@ final class SpillSettings: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        // Check prior Spill installation markers before any one-time migrations below write keys.
+        let isExistingInstallation = Self.hasPersistedInstallationMarkers(in: defaults)
 
         appLanguage = defaults.value(for: .appLanguage)
         appearanceTheme = defaults.value(for: .appearanceTheme)
@@ -247,7 +249,10 @@ final class SpillSettings: ObservableObject {
         menuBarStatusHighlightThreshold = defaults.value(for: .menuBarStatusHighlightThreshold)
         menuBarStatusFontSize = defaults.value(for: .menuBarStatusFontSize)
         menuBarStatusTextBold = defaults.value(for: .menuBarStatusTextBold)
-        menuBarTriggerIconStyle = defaults.value(for: .menuBarTriggerIconStyle)
+        menuBarTriggerIconStyle = Self.loadMenuBarTriggerIconStyle(
+            from: defaults,
+            isExistingInstallation: isExistingInstallation
+        )
         menuBarTokenDisplayMode = defaults.value(for: .menuBarTokenDisplayMode)
 
         tokenUsageLocalAliases = defaults.value(for: .tokenUsageLocalAliases)

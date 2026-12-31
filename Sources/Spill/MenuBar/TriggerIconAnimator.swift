@@ -22,18 +22,31 @@ import AppKit
 /// faster motion costs no extra redraws and cannot feed back into the load it reads.
 @MainActor
 final class TriggerIconAnimator {
+    enum Mode: Equatable {
+        case burst
+        case continuousLoop
+        case scheduledCycle(MenuBarTriggerIconKittenRenderer.Pose)
+
+        static func forStyle(_ style: MenuBarTriggerIconStyle) -> Mode {
+            if let pose = style.kittenPose {
+                return .scheduledCycle(pose)
+            }
+            return style.loopsContinuously ? .continuousLoop : .burst
+        }
+    }
+
     static let shared = TriggerIconAnimator()
 
     private(set) var phase: CGFloat = 0
     var onFrame: (() -> Void)?
 
-    private static let frameInterval: TimeInterval = 1.0 / 12.0
-    private static let baseStepPerFrame: CGFloat = 0.05
-    private static let idleDelayRange: ClosedRange<TimeInterval> = 7...18
+    static let frameInterval: TimeInterval = 1.0 / 12.0
+    static let baseStepPerFrame: CGFloat = 0.05
+    static let idleDelayRange: ClosedRange<TimeInterval> = 7...18
     private static let usageChangeBurstThreshold: Double = 0.20
     private static let maximumBurstSpeedMultiplier: CGFloat = 1.6
     /// One loop is about 6.4s at rest; the cat sways its tail four times per loop.
-    private static let loopStepPerFrame: CGFloat = 0.013
+    static let loopStepPerFrame: CGFloat = 0.013
     private static let maximumLoopSpeedMultiplier: CGFloat = 3
     /// Combined load at or below the lower bound loops at rest speed, at or above the upper
     /// bound at full speed. Memory alone usually sits near the lower bound on macOS.
@@ -49,7 +62,8 @@ final class TriggerIconAnimator {
     private var targetLoopSpeedMultiplier: CGFloat = 1
     private var lastUsageRatio: Double?
     private var isRunning = false
-    private var loopsContinuously = false
+    private var mode: Mode = .burst
+    private var cycleFrameIndex = 0
     private var lastBurstEndedAt: Date?
     private var areScreensAsleep = false
     private var isSessionInactive = false
@@ -62,7 +76,7 @@ final class TriggerIconAnimator {
     }
 
     /// Nobody can see the menu bar while the displays sleep or another user's session is in
-    /// front, so the continuous loop pauses there instead of ticking 12 times a second.
+    /// front, so looping/scheduled styles pause there instead of waking timers.
     private var isLoopSuspended: Bool {
         areScreensAsleep || isSessionInactive
     }
@@ -101,31 +115,59 @@ final class TriggerIconAnimator {
     }
 
     private func applyLoopSuspension() {
-        guard isRunning, loopsContinuously else { return }
-        if isLoopSuspended {
-            frameTimer?.invalidate()
-            frameTimer = nil
-        } else if frameTimer == nil {
-            startFrameTimer()
+        guard isRunning else { return }
+        switch mode {
+        case .burst:
+            return
+        case .continuousLoop:
+            if isLoopSuspended {
+                frameTimer?.invalidate()
+                frameTimer = nil
+            } else if frameTimer == nil {
+                startFrameTimer()
+            }
+        case let .scheduledCycle(pose):
+            if isLoopSuspended {
+                frameTimer?.invalidate()
+                frameTimer = nil
+                idleTimer?.invalidate()
+                idleTimer = nil
+            } else if frameTimer == nil, idleTimer == nil {
+                scheduleNextCycleStep(for: pose)
+            }
         }
     }
 
+    /// Idempotent — safe to call every refresh tick.
+    func start(for style: MenuBarTriggerIconStyle) {
+        start(mode: .forStyle(style))
+    }
+
     /// Idempotent — safe to call every refresh tick. Does nothing if already running in the
-    /// same mode; switching between bursts and a continuous loop restarts from rest.
+    /// same mode; switching modes restarts cleanly from rest.
     func start(loopsContinuously: Bool = false) {
-        if isRunning, self.loopsContinuously != loopsContinuously {
+        start(mode: loopsContinuously ? .continuousLoop : .burst)
+    }
+
+    func start(mode: Mode) {
+        if isRunning, self.mode != mode {
             stop()
         }
         guard !isRunning else { return }
         isRunning = true
-        self.loopsContinuously = loopsContinuously
+        self.mode = mode
         lastUsageRatio = nil
-        if loopsContinuously {
+        switch mode {
+        case .continuousLoop:
             loopSpeedMultiplier = 1
             targetLoopSpeedMultiplier = 1
             phase = 0
             applyLoopSuspension()
-        } else {
+        case .scheduledCycle:
+            cycleFrameIndex = 0
+            phase = 0
+            applyLoopSuspension()
+        case .burst:
             scheduleNextIdleBurst()
         }
     }
@@ -142,6 +184,7 @@ final class TriggerIconAnimator {
         idleTimer = nil
         isBursting = false
         let shouldRedrawAtRest = phase != 0
+        cycleFrameIndex = 0
         phase = 0
         lastUsageRatio = nil
         lastBurstEndedAt = nil
@@ -156,9 +199,14 @@ final class TriggerIconAnimator {
     func noteUsageRatio(_ ratio: Double) {
         defer { lastUsageRatio = ratio }
         guard isRunning else { return }
-        if loopsContinuously {
+        switch mode {
+        case .continuousLoop:
             targetLoopSpeedMultiplier = Self.loopSpeedMultiplier(forUsageRatio: ratio)
             return
+        case .scheduledCycle:
+            return
+        case .burst:
+            break
         }
         guard !isBursting else { return }
         guard let previousUsageRatio = lastUsageRatio else { return }
@@ -197,6 +245,40 @@ final class TriggerIconAnimator {
         frameTimer = timer
     }
 
+    private func scheduleNextCycleStep(for pose: MenuBarTriggerIconKittenRenderer.Pose) {
+        guard isRunning, !isLoopSuspended else { return }
+        let delta = MenuBarTriggerIconKittenRenderer.nextChangedFrameDelta(for: pose, after: cycleFrameIndex)
+        if delta <= 1 {
+            idleTimer?.invalidate()
+            idleTimer = nil
+            if frameTimer == nil {
+                startFrameTimer()
+            }
+            return
+        }
+
+        // Sleep the 12fps frame timer across identical rest/nap frames and wake on the
+        // exact frame where the artwork actually changes.
+        frameTimer?.invalidate()
+        frameTimer = nil
+        idleTimer?.invalidate()
+        let delay = TimeInterval(delta) * Self.frameInterval
+        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+            Task { @MainActor in self?.wakeScheduledCycle(for: pose, delta: delta) }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        idleTimer = timer
+    }
+
+    private func wakeScheduledCycle(for pose: MenuBarTriggerIconKittenRenderer.Pose, delta: Int) {
+        guard isRunning, !isLoopSuspended, case .scheduledCycle(pose) = mode else { return }
+        idleTimer = nil
+        cycleFrameIndex = (cycleFrameIndex + delta) % MenuBarTriggerIconKittenRenderer.frameCount
+        phase = MenuBarTriggerIconKittenRenderer.phase(forFrameIndex: cycleFrameIndex)
+        onFrame?()
+        scheduleNextCycleStep(for: pose)
+    }
+
     static func loopSpeedMultiplier(forUsageRatio ratio: Double) -> CGFloat {
         guard ratio.isFinite else { return 1 }
         let range = loopSpeedUsageRange
@@ -205,7 +287,8 @@ final class TriggerIconAnimator {
     }
 
     private func advanceFrame() {
-        if loopsContinuously {
+        switch mode {
+        case .continuousLoop:
             loopSpeedMultiplier += (targetLoopSpeedMultiplier - loopSpeedMultiplier) * Self.loopSpeedEasing
             phase += Self.loopStepPerFrame * loopSpeedMultiplier
             if phase >= 1 {
@@ -213,19 +296,30 @@ final class TriggerIconAnimator {
             }
             onFrame?()
             return
-        }
-        phase += Self.baseStepPerFrame * burstSpeedMultiplier
-        if phase >= 1 {
-            phase = 0
-            frameTimer?.invalidate()
-            frameTimer = nil
-            isBursting = false
-            lastBurstEndedAt = now()
-            onFrame?()
-            scheduleNextIdleBurst()
+        case let .scheduledCycle(pose):
+            let previousState = MenuBarTriggerIconKittenRenderer.poseState(for: pose, frameIndex: cycleFrameIndex)
+            cycleFrameIndex = (cycleFrameIndex + 1) % MenuBarTriggerIconKittenRenderer.frameCount
+            phase = MenuBarTriggerIconKittenRenderer.phase(forFrameIndex: cycleFrameIndex)
+            let nextState = MenuBarTriggerIconKittenRenderer.poseState(for: pose, frameIndex: cycleFrameIndex)
+            if nextState != previousState {
+                onFrame?()
+            }
+            scheduleNextCycleStep(for: pose)
             return
+        case .burst:
+            phase += Self.baseStepPerFrame * burstSpeedMultiplier
+            if phase >= 1 {
+                phase = 0
+                frameTimer?.invalidate()
+                frameTimer = nil
+                isBursting = false
+                lastBurstEndedAt = now()
+                onFrame?()
+                scheduleNextIdleBurst()
+                return
+            }
+            onFrame?()
         }
-        onFrame?()
     }
 }
 
@@ -251,6 +345,10 @@ extension TriggerIconAnimator {
         idleTimer != nil
     }
 
+    var cycleFrameIndexForTesting: Int {
+        cycleFrameIndex
+    }
+
     var loopSpeedMultiplierForTesting: CGFloat {
         loopSpeedMultiplier
     }
@@ -263,8 +361,19 @@ extension TriggerIconAnimator {
         advanceFrame()
     }
 
+    func wakeScheduledCycleForTesting() {
+        guard case let .scheduledCycle(pose) = mode else { return }
+        let delta = MenuBarTriggerIconKittenRenderer.nextChangedFrameDelta(for: pose, after: cycleFrameIndex)
+        wakeScheduledCycle(for: pose, delta: delta)
+    }
+
     func setScreensAsleepForTesting(_ asleep: Bool) {
         areScreensAsleep = asleep
+        applyLoopSuspension()
+    }
+
+    func setSessionInactiveForTesting(_ inactive: Bool) {
+        isSessionInactive = inactive
         applyLoopSuspension()
     }
 }

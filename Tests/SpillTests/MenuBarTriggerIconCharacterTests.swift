@@ -5,6 +5,9 @@ import XCTest
 @MainActor
 final class MenuBarTriggerIconCharacterTests: XCTestCase {
     private let characterStyles: [MenuBarTriggerIconStyle] = [.dropCat, .dropBunny, .dropFish]
+    private let colorKittenStyles: [MenuBarTriggerIconStyle] = [
+        .kittenCream, .kittenCheese, .kittenGray, .kittenCalico
+    ]
 
     func testEveryCharacterRendersAtMenuBarSize() throws {
         for style in characterStyles {
@@ -14,6 +17,99 @@ final class MenuBarTriggerIconCharacterTests: XCTestCase {
                 XCTAssertTrue(image.isTemplate, "\(style) is tinted to the menu bar like an SF Symbol")
             }
         }
+    }
+
+    func testEveryColorKittenRendersFullColorWithin26x18Bounds() throws {
+        for style in colorKittenStyles {
+            let image = try XCTUnwrap(MenuBarTriggerIconRenderer.image(style: style, phase: 0, size: 18))
+            XCTAssertEqual(image.size, NSSize(width: 26, height: 18))
+            XCTAssertLessThanOrEqual(image.size.width, 26)
+            XCTAssertLessThanOrEqual(image.size.height, 18)
+            XCTAssertFalse(image.isTemplate, "\(style) must be a non-template full-color image")
+
+            let bitmap = try rasterize(image, scale: 2)
+            var coloredPixels = 0
+            var darkOutlinePixels = 0
+            var brightFurPixels = 0
+            for x in 0..<bitmap.pixelsWide {
+                for y in 0..<bitmap.pixelsHigh {
+                    guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                          color.alphaComponent > 0.8
+                    else { continue }
+                    let r = color.redComponent
+                    let g = color.greenComponent
+                    let b = color.blueComponent
+                    if max(abs(r - g), abs(g - b), abs(r - b)) > 0.05 {
+                        coloredPixels += 1
+                    }
+                    let luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                    if luminance < 0.3 { darkOutlinePixels += 1 }
+                    if luminance > 0.65 { brightFurPixels += 1 }
+                }
+            }
+            XCTAssertGreaterThan(coloredPixels, 50, "\(style) must render colored pixels")
+            XCTAssertGreaterThan(darkOutlinePixels, 30, "\(style) must keep dark outline for light menu bars")
+            XCTAssertGreaterThan(brightFurPixels, 50, "\(style) must keep bright fur for dark menu bars")
+        }
+    }
+
+    func testColorKittensLoopSeamlesslyAtCycleBoundaries() throws {
+        for style in colorKittenStyles {
+            let pose = try XCTUnwrap(style.kittenPose)
+            let startState = MenuBarTriggerIconKittenRenderer.poseState(for: pose, frameIndex: 0)
+            let endState = MenuBarTriggerIconKittenRenderer.poseState(
+                for: pose,
+                frameIndex: MenuBarTriggerIconKittenRenderer.frameCount
+            )
+            XCTAssertEqual(startState, endState, "\(style) must match rest pose at phase 0 and 1")
+
+            let startImage = try XCTUnwrap(MenuBarTriggerIconRenderer.image(style: style, phase: 0, size: 18))
+            let endImage = try XCTUnwrap(MenuBarTriggerIconRenderer.image(style: style, phase: 1, size: 18))
+            XCTAssertTrue(startImage === endImage, "\(style) phase 0 and 1 must reuse identical rest image")
+
+            let distinctStates = Set((0..<MenuBarTriggerIconKittenRenderer.frameCount).map {
+                MenuBarTriggerIconKittenRenderer.poseState(for: pose, frameIndex: $0)
+            })
+            XCTAssertGreaterThan(distinctStates.count, 10, "\(style) must animate through distinct frames")
+        }
+    }
+
+    func testColorKittensReuseCachedImageAcrossIdleFrames() throws {
+        for style in colorKittenStyles {
+            let rest0 = try XCTUnwrap(MenuBarTriggerIconRenderer.image(style: style, phase: 0, size: 18))
+            let rest5 = try XCTUnwrap(MenuBarTriggerIconRenderer.image(style: style, phase: 5.0 / 72.0, size: 18))
+            XCTAssertTrue(rest0 === rest5, "\(style) must return the same image during rest frames")
+        }
+
+        // K3 loaf holds a constant sleeping pose across frames 28...40.
+        let nap28 = try XCTUnwrap(MenuBarTriggerIconRenderer.image(style: .kittenGray, phase: 28.0 / 72.0, size: 18))
+        let nap35 = try XCTUnwrap(MenuBarTriggerIconRenderer.image(style: .kittenGray, phase: 35.0 / 72.0, size: 18))
+        XCTAssertTrue(nap28 === nap35, "Gray kitten must reuse one image across its sleeping plateau")
+    }
+
+    private func rasterize(_ image: NSImage, scale: CGFloat) throws -> NSBitmapImageRep {
+        let pixelsWide = Int((image.size.width * scale).rounded())
+        let pixelsHigh = Int((image.size.height * scale).rounded())
+        let rep = try XCTUnwrap(
+            NSBitmapImageRep(
+                bitmapDataPlanes: nil,
+                pixelsWide: pixelsWide,
+                pixelsHigh: pixelsHigh,
+                bitsPerSample: 8,
+                samplesPerPixel: 4,
+                hasAlpha: true,
+                isPlanar: false,
+                colorSpaceName: .deviceRGB,
+                bytesPerRow: 0,
+                bitsPerPixel: 0
+            )
+        )
+        rep.size = image.size
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        image.draw(in: NSRect(origin: .zero, size: image.size))
+        return rep
     }
 
     /// The burst ends at phase 1 and the animator parks at phase 0, so both

@@ -202,5 +202,97 @@ final class TriggerIconAnimatorTests: XCTestCase {
         XCTAssertEqual(animator.phase, 0, accuracy: 0.0001)
         XCTAssertEqual(frameCount, 20)
     }
+
+    func testScheduledCycleSleepsFrameTimerAcrossIdleIntervalsAndWakesOnChange() {
+        let animator = TriggerIconAnimator.makeForTesting()
+        var emittedFrames: [Int] = []
+        animator.onFrame = {
+            emittedFrames.append(animator.cycleFrameIndexForTesting)
+        }
+        defer { animator.stop() }
+
+        animator.start(for: .kittenCream)
+
+        // Frame 0 through 9 share the identical rest pose, so the 12fps frame timer sleeps.
+        XCTAssertTrue(animator.isRunningForTesting)
+        XCTAssertFalse(animator.hasFrameTimerForTesting)
+        XCTAssertTrue(animator.hasIdleTimerForTesting)
+        XCTAssertTrue(emittedFrames.isEmpty)
+
+        // Waking from rest jumps straight to frame 10 (the first changed frame) with one redraw.
+        animator.wakeScheduledCycleForTesting()
+        XCTAssertEqual(animator.cycleFrameIndexForTesting, 10)
+        XCTAssertEqual(emittedFrames, [10])
+        XCTAssertTrue(animator.hasFrameTimerForTesting)
+        XCTAssertFalse(animator.hasIdleTimerForTesting)
+
+        // Advance to frame 34 where the first tilt settles back to rest (34...36 are identical).
+        for _ in 10..<34 {
+            animator.advanceFrameForTesting()
+        }
+        XCTAssertEqual(animator.cycleFrameIndexForTesting, 34)
+        XCTAssertFalse(animator.hasFrameTimerForTesting, "Frame timer must sleep on rest plateau")
+        XCTAssertTrue(animator.hasIdleTimerForTesting)
+    }
+
+    func testScheduledCycleNeverEmitsRedrawsForIdenticalFramesAcrossAllKittens() {
+        for style in [MenuBarTriggerIconStyle.kittenCream, .kittenCheese, .kittenGray, .kittenCalico] {
+            let animator = TriggerIconAnimator.makeForTesting()
+            var frameCount = 0
+            var previousImage: NSImage? = MenuBarTriggerIconRenderer.image(style: style, phase: 0, size: 18)
+            animator.onFrame = {
+                frameCount += 1
+                let current = MenuBarTriggerIconRenderer.image(style: style, phase: animator.phase, size: 18)
+                XCTAssertFalse(current === previousImage, "\(style) emitted a redraw for an unchanged frame")
+                previousImage = current
+            }
+            defer { animator.stop() }
+
+            animator.start(for: style)
+            for _ in 0..<MenuBarTriggerIconKittenRenderer.frameCount {
+                animator.advanceFrameForTesting()
+            }
+
+            XCTAssertGreaterThan(frameCount, 20, "\(style) should animate active frames")
+            XCTAssertLessThan(
+                frameCount,
+                MenuBarTriggerIconKittenRenderer.frameCount,
+                "\(style) must skip redraws during rest intervals"
+            )
+        }
+    }
+
+    func testScheduledCyclePausesOnDisplaySleepAndSessionInactive() {
+        let animator = TriggerIconAnimator.makeForTesting()
+        defer { animator.stop() }
+
+        animator.start(for: .kittenGray)
+        XCTAssertTrue(animator.hasIdleTimerForTesting)
+
+        animator.setScreensAsleepForTesting(true)
+        XCTAssertFalse(animator.hasFrameTimerForTesting)
+        XCTAssertFalse(animator.hasIdleTimerForTesting)
+
+        animator.setScreensAsleepForTesting(false)
+        XCTAssertTrue(animator.hasIdleTimerForTesting)
+
+        animator.wakeScheduledCycleForTesting()
+        XCTAssertTrue(animator.hasFrameTimerForTesting)
+
+        animator.setSessionInactiveForTesting(true)
+        XCTAssertFalse(animator.hasFrameTimerForTesting)
+        XCTAssertFalse(animator.hasIdleTimerForTesting)
+
+        animator.setSessionInactiveForTesting(false)
+        XCTAssertTrue(animator.hasFrameTimerForTesting || animator.hasIdleTimerForTesting)
+    }
+
+    func testPreviewClockMatchesRealAnimatorCadence() {
+        XCTAssertEqual(MenuBarTriggerPreviewClock.phase(for: .kittenCream, elapsed: 2.5, isAnimated: false), 0)
+        XCTAssertEqual(MenuBarTriggerPreviewClock.cycleDuration(for: .kittenCream), 6.0, accuracy: 1e-9)
+        XCTAssertEqual(MenuBarTriggerPreviewClock.cycleDuration(for: .dropCat), 1.0 / (0.013 * 12.0), accuracy: 1e-6)
+        XCTAssertGreaterThan(MenuBarTriggerPreviewClock.phase(for: .dropBunny, elapsed: 0.5, isAnimated: true), 0)
+        XCTAssertEqual(MenuBarTriggerPreviewClock.phase(for: .dropBunny, elapsed: 3.0, isAnimated: true), 0)
+    }
 }
 #endif

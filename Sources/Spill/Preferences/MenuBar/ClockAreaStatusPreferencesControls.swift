@@ -1,52 +1,43 @@
 import SwiftUI
 
-// Shared row builders and titles for the clock-area controls.
+// Shared segmented-picker row and localized status titles for Menu Bar Preferences controls.
 
-extension ClockAreaStatusPreferencesSection {
-    func optionPicker<Value: Hashable, Content: View>(
+struct MenuBarOptionPickerRow<Value: Hashable, Content: View>: View {
+    let title: String
+    let symbolName: String
+    @Binding var selection: Value
+    let content: Content
+
+    init(
         title: String,
         symbolName: String,
         selection: Binding<Value>,
         @ViewBuilder content: () -> Content
-    ) -> some View {
+    ) {
+        self.title = title
+        self.symbolName = symbolName
+        self._selection = selection
+        self.content = content()
+    }
+
+    var body: some View {
         HStack(spacing: 10) {
             Label(title, systemImage: symbolName)
                 .font(.callout)
 
             Spacer()
 
-            Picker(title, selection: selection, content: content)
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 210)
-        }
-    }
-
-    func modeToggle(
-        title: String,
-        detail: String,
-        systemImage: String,
-        isOn: Binding<Bool>
-    ) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Label(title, systemImage: systemImage)
-                .font(.callout)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            Picker(title, selection: $selection) {
+                content
             }
-
-            Spacer(minLength: 8)
-
-            Toggle(title, isOn: isOn)
-                .labelsHidden()
-                .toggleStyle(.switch)
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .frame(maxWidth: 210)
         }
     }
+}
 
+extension ClockAreaStatusPreferencesSection {
     func menuBarStatusTitle(for item: SpillMenuBarStatusItem) -> String {
         switch item {
         case .cpu:

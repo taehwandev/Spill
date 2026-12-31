@@ -18,15 +18,33 @@ The quick-actions PRD owns that removal boundary and retained window controls.
 ## Requirements
 
 - A small fixed-width Spill icon appears in the menu bar as the primary Main
-  item. The droplet remains the default trigger mark, and users may choose a
-  character as an alternate trigger mark: a cat that wags its tail and
-  blinks, a bunny that flops one ear, or a fish that swishes its tail. Each is
-  a monochrome silhouette tinted like the system menu bar icons (a sitting cat
-  in profile, for instance), so it stays readable at menu bar size. The cat
-  sways its tail continuously, faster as combined system load rises, and pauses
-  while the displays sleep or the login session is inactive; the bunny and fish
-  move only during the trigger's short animation bursts. Every character stays
-  still when the Spill animation setting is off.
+  item. Users can choose from eight trigger marks: four full-color kittens
+  (Cream that tilts its head and blinks, Ginger that waves a paw and blinks,
+  Gray that yawns and naps in a loaf, and Calico that crouches and wiggles its
+  tail), the brand droplet, and three monochrome silhouette characters (a
+  sitting cat, a bunny that flops one ear, and a fish that swishes its tail).
+  - Color kittens render as non-template color images up to `26 × 18 pt`,
+    staying legible in light, dark, and pressed menu bar states. Wider kitten
+    triggers preserve vertical alignment, spacing, and click hit targets beside
+    Caffeine, text metrics, and sparklines.
+  - The droplet and monochrome silhouettes keep their existing square size and
+    rendering (the monochrome silhouettes tint to the menu bar like SF Symbols).
+  - Fresh installations default to Cream (K1). Existing installations without a
+    saved trigger choice keep the droplet. Unknown and retired (`cat`,
+    `liquid`, `symbolized_s`) stored values continue to normalize to the
+    droplet.
+  - Color kittens animate at 12fps and do not reassign the status item image
+    (and sleep their frame timer) during idle/rest frames identical to the
+    previous frame. The monochrome cat sways its tail continuously, faster as
+    combined system load rises; the droplet, bunny, and fish move during short
+    animation bursts. All looping and scheduled triggers pause while displays
+    sleep or the login session is inactive, and every trigger stays still when
+    the Spill animation setting is off.
+- Menu Bar Preferences presents a single live menu bar preview (using real menu
+  bar colors and animation speeds) and a 4×2 visual icon card gallery showing
+  each icon's artwork and name, both border and checkmark selection indicators,
+  hover/selected-only animation, keyboard arrow navigation, and VoiceOver
+  labels.
 - By default, enabled menu bar values render in one horizontal status item with
   the Spill trigger, preserving the classic compact menu bar presentation.
 - Compact rendering and functional group splitting are independent Preferences
@@ -75,6 +93,16 @@ The quick-actions PRD owns that removal boundary and retained window controls.
   user enables split groups.
 - In split mode, the Main trigger remains small and visually distinct from
   optional System and AI status values.
+- All eight trigger icons (four color kittens up to `26 × 18 pt`, droplet, and
+  three monochrome silhouettes) render cleanly in light, dark, and pressed menu
+  bar states without misaligning or shifting hit targets of adjacent Caffeine,
+  text, or chart chips.
+- Fresh installations default to Cream (K1), existing installations without a
+  saved trigger selection remain on the droplet, and retired or unknown raw
+  values normalize to the droplet.
+- Color kittens do not reassign status item images during identical rest/nap
+  frames and pause on display sleep, session resign, or when Spill animation is
+  off.
 - Compact icon/value rendering never becomes the default solely because the menu
   bar is crowded; it is controlled by the compact display option.
 - Caffeine state does not consume a standalone status group.
@@ -100,6 +128,11 @@ The quick-actions PRD owns that removal boundary and retained window controls.
   frames, and hit targets without entering `NSTextField` control layout.
 - Verify appearance callbacks observe the newly saved values, including rapid
   changes and cancellation; animation toggles work with no periodic status timer.
+- Verify fresh-install versus existing-install trigger default selection, raw
+  value normalization, color/size/loop seam invariants, and idle-frame redraw
+  suppression for K1–K4.
+- Visually inspect rendered Light/Dark Korean Menu Bar Preferences and live
+  menu bar strips with K1–K4 for clipping, overlap, blur, and alignment.
 - Compare live CPU with one and three displays before claiming the reported
   multi-display performance regression is resolved; offscreen rendering tests
   alone do not prove that result.

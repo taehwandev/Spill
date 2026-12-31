@@ -1,19 +1,25 @@
 import AppKit
 import SwiftUI
 
-// The sample clock-area strip shown above the controls: chips, icons and the placeholder values
-// they display. Values are fixed samples so the preview never depends on live system state.
+// Sample metric chips for `MenuBarLivePreviewStrip`. Values are deterministic samples so the
+// preview reflects layout, typography, chart/text modes, and compact/split options without
+// polling live system state.
 
-extension ClockAreaStatusPreferencesSection {
+extension MenuBarLivePreviewStrip {
+    var previewItems: [SpillMenuBarStatusItem] {
+        SpillMenuBarStatusItem.defaultOrder.filter {
+            settings.enabledMenuBarStatusItems.contains($0)
+                && SpillMenuBarStatusItem.glanceSupported.contains($0)
+                && $0 != .caffeine
+        }
+    }
+
     @ViewBuilder
-    func previewChip(
-        symbolName: String,
-        label: String?,
-        value: String?,
-        isTrigger: Bool,
-        triggerStyle: MenuBarTriggerIconStyle? = nil,
-        chartSeries: [[Double]]? = nil
-    ) -> some View {
+    func metricPreviewChip(for item: SpillMenuBarStatusItem) -> some View {
+        let chartSeries = previewChartSeries(for: item)
+        let label = previewLabel(for: item)
+        let value = chartSeries == nil ? previewValue(for: item) : nil
+
         Group {
             if let chartSeries, previewUsesStackedLayout {
                 VStack(spacing: 0) {
@@ -21,46 +27,37 @@ extension ClockAreaStatusPreferencesSection {
                         Text(label)
                             .font(.system(size: max(clockPreviewTextSize * 0.56, 7), weight: .semibold))
                     }
-
                     ClockAreaPreviewChart(series: chartSeries)
                 }
             } else {
-                HStack(spacing: 4) {
-                    previewIcon(symbolName: symbolName, triggerStyle: triggerStyle)
+                HStack(spacing: settings.menuBarStatusCompactMode ? 2.5 : 3.5) {
+                    Image(systemName: item.symbolName)
+                        .font(.system(size: settings.menuBarStatusCompactMode ? 9.5 : 10.5, weight: .semibold))
+                        .symbolRenderingMode(.monochrome)
 
                     if let chartSeries {
                         ClockAreaPreviewChart(series: chartSeries)
-                    } else if previewUsesStackedLayout, !isTrigger, value != nil {
+                    } else if previewUsesStackedLayout, let value {
                         VStack(spacing: 0) {
                             if let label {
                                 Text(label)
                                     .font(.system(size: max(clockPreviewTextSize * 0.56, 7), weight: .semibold))
                             }
-
-                            if let value {
-                                Text(value)
-                                    .font(.system(
-                                        size: max(clockPreviewTextSize * 0.80, 9),
-                                        weight: settings.menuBarStatusTextBold ? .semibold : .regular,
-                                        design: .monospaced
-                                    ))
-                            }
-                        }
-                    } else {
-                        if let label {
-                            Text(label)
+                            Text(value)
                                 .font(.system(
-                                    size: max(clockPreviewTextSize - 2.5, 8),
+                                    size: max(clockPreviewTextSize * 0.80, 9),
                                     weight: settings.menuBarStatusTextBold ? .semibold : .regular,
-                                    design: .rounded
+                                    design: .monospaced
                                 ))
                         }
-
+                    } else {
                         if let value {
                             Text(value)
                                 .font(.system(
-                                    size: clockPreviewTextSize,
-                                    weight: settings.menuBarStatusTextBold ? .semibold : .regular,
+                                    size: settings.menuBarStatusCompactMode
+                                        ? max(clockPreviewTextSize * 0.82, 9)
+                                        : clockPreviewTextSize,
+                                    weight: settings.menuBarStatusTextBold ? .semibold : .light,
                                     design: .monospaced
                                 ))
                         }
@@ -69,34 +66,8 @@ extension ClockAreaStatusPreferencesSection {
             }
         }
         .lineLimit(1)
-        .minimumScaleFactor(0.8)
-        .foregroundStyle(isTrigger ? Color.accentColor : Color.primary.opacity(0.84))
-        .padding(.horizontal, isTrigger ? 7 : 8)
-        .padding(.vertical, 5)
-        .background(Color.primary.opacity(isTrigger ? 0.04 : 0.075), in: Capsule())
-    }
-
-    @ViewBuilder
-    func previewIcon(
-        symbolName: String,
-        triggerStyle: MenuBarTriggerIconStyle?
-    ) -> some View {
-        if let triggerStyle,
-           let image = MenuBarTriggerIconRenderer.image(
-               style: triggerStyle,
-               size: 11
-           )
-        {
-            Image(nsImage: image)
-                .resizable()
-                .interpolation(.high)
-                .antialiased(true)
-                .frame(width: 10.5, height: 10.5)
-        } else {
-            Image(systemName: symbolName)
-                .font(.system(size: 10.5, weight: .semibold))
-                .symbolRenderingMode(.hierarchical)
-        }
+        .minimumScaleFactor(0.85)
+        .foregroundStyle(Color.primary.opacity(0.88))
     }
 
     var clockPreviewTextSize: CGFloat {
@@ -115,26 +86,27 @@ extension ClockAreaStatusPreferencesSection {
         }
     }
 
-}
-
-extension ClockAreaStatusPreferencesSection {
     func previewValue(for item: SpillMenuBarStatusItem) -> String? {
         let previewValues: [SpillMenuBarStatusItem: Double] = [
             .cpu: 0.34,
             .memory: 0.62
         ]
         switch item {
-        case .caffeine:
+        case .caffeine, .gpu:
             return nil
         case .ai:
-            return "1.44M"
+            switch settings.menuBarTokenDisplayMode {
+            case .daily, .cycle:
+                return "1.44M"
+            case .total:
+                return "48.2M"
+            case .dailyAndTotal:
+                return "1.44M/48.2M"
+            }
         case .cpu, .memory:
-            let value = settings.menuBarStatusPrecision.percentText(for: previewValues[item] ?? 0)
-            return value
+            return settings.menuBarStatusPrecision.percentText(for: previewValues[item] ?? 0)
         case .network:
-            return "↓ 1.2 MB/s ↑ 320 KB/s"
-        case .gpu:
-            return nil
+            return "↓ 1.2M ↑ 320K"
         }
     }
 
@@ -164,11 +136,14 @@ extension ClockAreaStatusPreferencesSection {
 
     var previewModeTitle: String {
         var parts = [
-            settings.menuBarStatusLayoutStyle.title(appLanguage: settings.appLanguage)
+            settings.menuBarStatusLayoutStyle.title(appLanguage: language)
         ]
-        if settings.menuBarStatusSplitGroups {
-            parts.append(PreferencesL10n.text(.clockAreaSplitGroups, appLanguage: settings.appLanguage))
+        if settings.menuBarStatusCompactMode {
+            parts.append(PreferencesL10n.text(.clockAreaCompactMode, appLanguage: language))
         }
-        return parts.joined(separator: " / ")
+        if settings.menuBarStatusSplitGroups {
+            parts.append(PreferencesL10n.text(.clockAreaSplitGroups, appLanguage: language))
+        }
+        return parts.joined(separator: " · ")
     }
 }

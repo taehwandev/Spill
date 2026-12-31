@@ -89,7 +89,7 @@ extension MenuBarMetricChipView {
             NSLayoutConstraint.activate([
                 iconView.centerXAnchor.constraint(equalTo: centerXAnchor),
                 iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-                iconView.widthAnchor.constraint(equalToConstant: iconSize),
+                iconView.widthAnchor.constraint(equalToConstant: iconWidth),
                 iconView.heightAnchor.constraint(equalToConstant: iconSize)
             ])
             return
@@ -144,6 +144,13 @@ extension MenuBarMetricChipView {
             return 8.5
         }
         return segment.kind == .trigger ? 18 : 13
+    }
+
+    var iconWidth: CGFloat {
+        if case let .trigger(style) = segment.visualStyle {
+            return style.iconSize(forHeight: iconSize).width
+        }
+        return iconSize
     }
 
     var symbolPointSize: CGFloat {
