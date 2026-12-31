@@ -87,6 +87,20 @@ final class MenuBarTriggerIconCharacterTests: XCTestCase {
         XCTAssertTrue(nap28 === nap35, "Gray kitten must reuse one image across its sleeping plateau")
     }
 
+    func testColorKittenImagesDrawOffTheMainThread() throws {
+        for pose in MenuBarTriggerIconKittenRenderer.Pose.allCases {
+            nonisolated(unsafe) let image = try XCTUnwrap(
+                MenuBarTriggerIconKittenRenderer.image(pose: pose, phase: 0.3, size: 18)
+            )
+            let drawn = expectation(description: "\(pose) drawn")
+            DispatchQueue.global().async { @Sendable in
+                XCTAssertNotNil(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+                drawn.fulfill()
+            }
+            wait(for: [drawn], timeout: 5)
+        }
+    }
+
     private func rasterize(_ image: NSImage, scale: CGFloat) throws -> NSBitmapImageRep {
         let pixelsWide = Int((image.size.width * scale).rounded())
         let pixelsHigh = Int((image.size.height * scale).rounded())

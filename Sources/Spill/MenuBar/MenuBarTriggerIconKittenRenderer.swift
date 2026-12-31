@@ -116,7 +116,9 @@ enum MenuBarTriggerIconKittenRenderer {
 
         let targetSize = iconSize(forHeight: height)
         let quantizedPhase = self.phase(forFrameIndex: frameIndex(for: phase))
-        let image = NSImage(size: targetSize, flipped: false) { rect in
+        // AppKit may run the drawing handler off the main thread; without `@Sendable` the
+        // closure inherits this type's main actor isolation and traps there.
+        let image = NSImage(size: targetSize, flipped: false) { @Sendable rect in
             guard let context = NSGraphicsContext.current?.cgContext else {
                 return false
             }
