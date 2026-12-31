@@ -33,7 +33,6 @@ struct TokenMeteringDashboardToolTabLimits: View {
                     .modifier(LimitAreaBackground(isHovered: isHovered))
             }
             .buttonStyle(.plain)
-            .focusEffectDisabled()
             .onHover { isHovered = $0 }
             .help(TokenMeteringL10n.text(.limitsTitle, language: presentation.language))
             .accessibilityLabel(presentation.accessibilityText(for: group))
@@ -163,8 +162,9 @@ private struct LimitAreaBackground: ViewModifier {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .background(
                 Color.primary.opacity(isHovered ? 0.07 : 0.035),
-                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                in: RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.badge, style: .continuous)
             )
-            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.badge, style: .continuous))
+            .animation(SpillSurfaceStyle.Hover.animation, value: isHovered)
     }
 }

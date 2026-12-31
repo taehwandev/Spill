@@ -82,7 +82,6 @@ private struct PreferencesSidebarItem: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(isSelected ? .white : (isHovered ? .primary : .primary.opacity(0.65)))
                     .frame(width: 16, height: 16)
-                    .scaleEffect(isHovered && !isSelected ? 1.08 : 1.0)
 
                 Text(title)
                     .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
@@ -95,7 +94,7 @@ private struct PreferencesSidebarItem: View {
             .contentShape(Rectangle())
             .background {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.control, style: .continuous)
                         .fill(
                             LinearGradient(
                                 colors: [Color.accentColor, Color.accentColor.opacity(0.82)],
@@ -105,15 +104,14 @@ private struct PreferencesSidebarItem: View {
                         )
                         .shadow(color: Color.accentColor.opacity(0.24), radius: 4, x: 0, y: 1.5)
                 } else {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(isHovered ? Color.primary.opacity(0.08) : Color.clear)
+                    RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.control, style: .continuous)
+                        .fill(isHovered ? SpillSurfaceStyle.Surface.interactiveControlFill(isHovered: true) : Color.clear)
                 }
             }
         }
         .buttonStyle(.plain)
-        .focusEffectDisabled()
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.15)) {
+            withAnimation(SpillSurfaceStyle.Hover.animation) {
                 hoveredTab = hovering ? tab : nil
             }
         }

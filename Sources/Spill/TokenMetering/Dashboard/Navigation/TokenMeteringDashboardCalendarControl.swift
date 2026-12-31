@@ -29,15 +29,14 @@ extension TokenMeteringDashboardCalendarControl {
         .frame(height: 30)
         .background(
             store.snapshot.selectedCalendarDayID == nil
-                ? Color.primary.opacity(0.045)
+                ? SpillSurfaceStyle.Surface.interactiveControlFill(isHovered: false)
                 : selectedControlAccent,
-            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            in: RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.control, style: .continuous)
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Color.primary.opacity(0.06), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.control, style: .continuous)
+                .stroke(SpillSurfaceStyle.Border.controlStroke(), lineWidth: SpillSurfaceStyle.Border.hairlineWidth)
         }
-        .focusEffectDisabled()
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             calendarPickerPanel
                 .padding(14)
@@ -59,7 +58,6 @@ extension TokenMeteringDashboardCalendarControl {
             .foregroundStyle(.secondary)
             .background(Color.primary.opacity(0.045), in: Circle())
             .help(t(.clearSelection))
-            .focusEffectDisabled()
         }
     }
 }

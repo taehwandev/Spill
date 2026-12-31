@@ -18,7 +18,6 @@ struct TokenMeteringInfoButton: View {
         }
         .buttonStyle(.plain)
         .focusable(false)
-        .focusEffectDisabled()
         .accessibilityLabel(title)
         .accessibilityHint(detail)
         .help(detail)

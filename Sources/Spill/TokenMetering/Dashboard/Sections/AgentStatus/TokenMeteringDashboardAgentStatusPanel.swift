@@ -109,12 +109,12 @@ private extension TokenMeteringDashboardAgentStatusPanel {
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .padding(10)
         .background(
-            row.isRunning ? tint.opacity(0.06) : Color.primary.opacity(0.025),
-            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            row.isRunning ? tint.opacity(0.06) : SpillSurfaceStyle.Surface.nestedFill,
+            in: RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.control, style: .continuous)
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(row.isRunning ? tint.opacity(0.14) : Color.primary.opacity(0.05), lineWidth: 0.6)
+            RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.control, style: .continuous)
+                .stroke(row.isRunning ? tint.opacity(0.14) : SpillSurfaceStyle.Border.controlStroke(), lineWidth: SpillSurfaceStyle.Border.hairlineWidth)
         }
     }
 
@@ -182,7 +182,6 @@ private extension TokenMeteringDashboardAgentStatusPanel {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .focusEffectDisabled()
     }
 }
 

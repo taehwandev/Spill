@@ -256,7 +256,6 @@ struct CloudServiceStatusButton: View {
             )
         }
         .buttonStyle(.plain)
-        .focusEffectDisabled()
         .help(state.helpText)
         .accessibilityLabel(
             AppL10n.serviceStatusAccessibility(

@@ -114,13 +114,14 @@ extension TokenMeteringDashboardDistributionPanel {
         .padding(.horizontal, 6)
         .padding(.vertical, 5)
         .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(isHovered ? Color.primary.opacity(0.02) : Color.clear)
+            RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.control, style: .continuous)
+                .fill(isHovered ? Color.primary.opacity(0.03) : Color.clear)
         )
+        .animation(SpillSurfaceStyle.Hover.animation, value: isHovered)
         .onHover { hovering in
             hoveredRowID = hovering ? liveUpdateID : nil
         }
-        .modifier(TokenMeteringLiveUpdateEffect(isActive: isRowLiveUpdated && !isHovered, marker: marker, cornerRadius: 7))
+        .modifier(TokenMeteringLiveUpdateEffect(isActive: isRowLiveUpdated && !isHovered, marker: marker, cornerRadius: SpillSurfaceStyle.Radius.control))
     }
 
     private func showAllRowsToggle(hiddenRowCount: Int) -> some View {
@@ -139,7 +140,6 @@ extension TokenMeteringDashboardDistributionPanel {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .focusEffectDisabled()
         .accessibilityAddTraits(.isButton)
     }
 }

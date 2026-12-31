@@ -338,31 +338,23 @@ extension SpillBarView {
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .frame(minHeight: 48)
-            .scaleEffect(hoveredStatusModule == module ? 1.012 : 1.0)
-            .offset(y: hoveredStatusModule == module ? -1.0 : 0)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.card, style: .continuous)
                     .fill(SpillPanelSurface.cardFill(isHovered: hoveredStatusModule == module))
             )
             .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.card, style: .continuous)
                     .stroke(
-                        LinearGradient(
-                            colors: hoveredStatusModule == module
-                                ? [Color.primary.opacity(0.15), Color.primary.opacity(0.08)]
-                                : [Color.primary.opacity(0.08), Color.primary.opacity(0.03)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.8
+                        SpillSurfaceStyle.Border.cardStroke(isHovered: hoveredStatusModule == module),
+                        lineWidth: SpillSurfaceStyle.Border.hairlineWidth
                     )
             }
             .shadow(
-                color: Color.black.opacity(hoveredStatusModule == module ? 0.06 : 0.01),
-                radius: hoveredStatusModule == module ? 5 : 2,
-                y: hoveredStatusModule == module ? 2.5 : 1
+                color: SpillSurfaceStyle.Shadow.interactiveColor(isHovered: hoveredStatusModule == module),
+                radius: SpillSurfaceStyle.Shadow.interactiveRadius(isHovered: hoveredStatusModule == module),
+                y: SpillSurfaceStyle.Shadow.interactiveYOffset(isHovered: hoveredStatusModule == module)
             )
-            .animation(.spring(response: 0.25, dampingFraction: 0.75), value: hoveredStatusModule)
+            .animation(SpillSurfaceStyle.Hover.animation, value: hoveredStatusModule)
         }
         .buttonStyle(.plain)
         .onHover { isHovered in

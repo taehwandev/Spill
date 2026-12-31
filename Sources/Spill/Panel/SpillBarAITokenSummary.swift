@@ -69,16 +69,14 @@ private extension SpillBarAITokenSummary {
             .padding(.vertical, 6)
             .frame(minHeight: 66)
             .frame(maxWidth: .infinity)
-            .scaleEffect(isHovered ? 1.012 : 1.0)
-            .offset(y: isHovered ? -1.0 : 0)
             .background(tokenSummaryBackground)
             .overlay { tokenSummaryStroke }
             .shadow(
-                color: SpillStatusState.active.panelTint.opacity(isHovered ? 0.08 : 0.02),
-                radius: isHovered ? 6 : 2,
-                y: isHovered ? 3 : 1
+                color: SpillSurfaceStyle.Shadow.interactiveColor(isHovered: isHovered),
+                radius: SpillSurfaceStyle.Shadow.interactiveRadius(isHovered: isHovered),
+                y: SpillSurfaceStyle.Shadow.interactiveYOffset(isHovered: isHovered)
             )
-            .animation(.spring(response: 0.25, dampingFraction: 0.72), value: isHovered)
+            .animation(SpillSurfaceStyle.Hover.animation, value: isHovered)
         }
         .buttonStyle(.plain)
         .onHover { hovering in
@@ -143,7 +141,7 @@ private extension SpillBarAITokenSummary {
 private extension SpillBarAITokenSummary {
     private var tokenSummaryBackground: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.card, style: .continuous)
                 .fill(SpillPanelSurface.cardFill(isHovered: isHovered))
             LinearGradient(
                 colors: [
@@ -154,20 +152,17 @@ private extension SpillBarAITokenSummary {
                 endPoint: .bottomTrailing
             )
         }
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.card, style: .continuous))
     }
 
     private var tokenSummaryStroke: some View {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
+        RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.card, style: .continuous)
             .stroke(
-                LinearGradient(
-                    colors: isHovered
-                        ? [SpillStatusState.active.panelTint.opacity(0.40), Color.blue.opacity(0.20)]
-                        : [SpillStatusState.active.panelTint.opacity(0.22), Color.blue.opacity(0.08)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
+                SpillSurfaceStyle.Border.tintedCardStroke(
+                    tint: SpillStatusState.active.panelTint,
+                    isHovered: isHovered
                 ),
-                lineWidth: 0.8
+                lineWidth: SpillSurfaceStyle.Border.hairlineWidth
             )
     }
 

@@ -53,7 +53,6 @@ extension TokenMeteringDashboardToolTab {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .focusEffectDisabled()
             .help(lastUpdatedHelp)
             .accessibilityValue(Text(runningAccessibilityValue))
 
@@ -63,26 +62,27 @@ extension TokenMeteringDashboardToolTab {
         .padding(.vertical, 11)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(tabBackground(isSelected: isSelected, hasServerIssue: hasServerIssue, tabAccent: tabAccent))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.tile, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.tile, style: .continuous)
                 .stroke(
-                    isSelected ? tabAccent.opacity(0.28) : (hasServerIssue ? tabAccent.opacity(0.30) : Color.primary.opacity(isHovered ? 0.10 : 0.045)),
-                    lineWidth: isSelected ? 0.75 : 0.5
+                    isSelected ? tabAccent.opacity(0.28) : (hasServerIssue ? tabAccent.opacity(0.30) : SpillSurfaceStyle.Border.controlStroke(isHovered: isHovered)),
+                    lineWidth: isSelected ? 0.8 : SpillSurfaceStyle.Border.hairlineWidth
                 )
         }
+        .animation(SpillSurfaceStyle.Hover.animation, value: isHovered)
         .onHover { hovering in
             isHovered = hovering
         }
-        .modifier(TokenMeteringLiveUpdateEffect(isActive: isLiveUpdated && !isSelected, marker: store.liveUpdateMarker, cornerRadius: 8))
+        .modifier(TokenMeteringLiveUpdateEffect(isActive: isLiveUpdated && !isSelected, marker: store.liveUpdateMarker, cornerRadius: SpillSurfaceStyle.Radius.tile))
     }
 
     private func tabBackground(isSelected: Bool, hasServerIssue: Bool, tabAccent: Color) -> some View {
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
+        RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.tile, style: .continuous)
             .fill(
                 isSelected
                     ? tabAccent.opacity(0.14)
-                    : (hasServerIssue ? tabAccent.opacity(0.10) : Color.primary.opacity(isHovered ? 0.06 : 0.03))
+                    : (hasServerIssue ? tabAccent.opacity(0.10) : SpillSurfaceStyle.Surface.interactiveControlFill(isHovered: isHovered))
             )
     }
 }

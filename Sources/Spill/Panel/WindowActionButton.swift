@@ -34,9 +34,24 @@ struct WindowActionButton: View {
             }
             .foregroundStyle(foregroundColor)
             .frame(width: 76, height: 46)
-            .background(backgroundColor, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .shadow(color: .black.opacity(0.03), radius: 1, y: 0.5)
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(
+                backgroundColor,
+                in: RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.tile, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.tile, style: .continuous)
+                    .stroke(
+                        SpillSurfaceStyle.Border.controlStroke(isHovered: isHovered),
+                        lineWidth: SpillSurfaceStyle.Border.hairlineWidth
+                    )
+            }
+            .shadow(
+                color: SpillSurfaceStyle.Shadow.interactiveColor(isHovered: isHovered),
+                radius: SpillSurfaceStyle.Shadow.interactiveRadius(isHovered: isHovered),
+                y: SpillSurfaceStyle.Shadow.interactiveYOffset(isHovered: isHovered)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.tile, style: .continuous))
+            .animation(SpillSurfaceStyle.Hover.animation, value: isHovered)
         }
         .buttonStyle(.plain)
         .disabled(!action.state.isEnabled)
@@ -88,7 +103,7 @@ struct WindowActionButton: View {
     }
 
     private var backgroundColor: Color {
-        isHovered ? .primary.opacity(0.1) : .primary.opacity(0.04)
+        SpillSurfaceStyle.Surface.interactiveControlFill(isHovered: isHovered)
     }
 
 }

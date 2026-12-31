@@ -41,7 +41,6 @@ struct TokenMeteringDashboardView: View {
             minWidth: TokenMeteringDashboardWindowMetrics.minimumContentSize.width,
             minHeight: TokenMeteringDashboardWindowMetrics.minimumContentSize.height
         )
-        .focusEffectDisabled()
         // Limit snapshots refresh whenever the panel summary does — the same
         // cadence that already tracks collection cycles — so the strip needs
         // no timer of its own. File reads run off the main thread and coalesce.

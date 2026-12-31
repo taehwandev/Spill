@@ -216,29 +216,28 @@ extension TokenMeteringDashboardSessionsTable {
                 ZStack {
                     if isSelected {
                         selectedControlAccent.opacity(isHovered ? 0.16 : 0.10)
+                    } else if isHovered {
+                        SpillSurfaceStyle.Surface.interactiveControlFill(isHovered: true)
                     } else {
-                        if isHovered {
-                            Color.primary.opacity(0.04)
-                        } else {
-                            Color.clear
-                        }
+                        Color.clear
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.control, style: .continuous))
             )
             .overlay {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.control, style: .continuous)
                     .stroke(
                         isSelected
                             ? selectedControlAccent.opacity(0.24)
-                            : Color.primary.opacity(isHovered ? 0.06 : 0.03),
-                        lineWidth: 0.5
+                            : Color.primary.opacity(isHovered ? 0.08 : 0.03),
+                        lineWidth: SpillSurfaceStyle.Border.hairlineWidth
                     )
             }
+            .animation(SpillSurfaceStyle.Hover.animation, value: isHovered)
             .onHover { hovering in
                 hoveredSessionID = hovering ? session.id : nil
             }
-            .modifier(TokenMeteringLiveUpdateEffect(isActive: isLiveUpdated && !isSelected && !isHovered, marker: store.liveUpdateMarker, cornerRadius: 8))
+            .modifier(TokenMeteringLiveUpdateEffect(isActive: isLiveUpdated && !isSelected && !isHovered, marker: store.liveUpdateMarker, cornerRadius: SpillSurfaceStyle.Radius.control))
         }
         .buttonStyle(.plain)
         .padding(.top, 6)

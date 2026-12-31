@@ -94,7 +94,7 @@ extension TokenMeteringDashboardFilterBar {
                     .contentShape(Capsule(style: .continuous))
             }
             .buttonStyle(.plain)
-            .focusEffectDisabled()
+            .animation(SpillSurfaceStyle.Hover.animation, value: isHovered)
             .onHover { hovering in
                 hoveredPeriodID = hovering ? Self.allToolsHoverID : nil
             }
@@ -251,24 +251,24 @@ extension TokenMeteringDashboardFilterBar {
             .background(
                 isSelected
                     ? selectedControlAccent.opacity(0.12)
-                    : Color.primary.opacity(isHovered ? 0.06 : 0.03),
-                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    : SpillSurfaceStyle.Surface.interactiveControlFill(isHovered: isHovered),
+                in: RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.control, style: .continuous)
             )
             .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.control, style: .continuous)
                     .stroke(
                         isSelected
                             ? selectedControlAccent.opacity(0.26)
-                            : Color.primary.opacity(isHovered ? 0.10 : 0.05),
-                        lineWidth: 0.5
+                            : SpillSurfaceStyle.Border.controlStroke(isHovered: isHovered),
+                        lineWidth: SpillSurfaceStyle.Border.hairlineWidth
                     )
             }
+            .animation(SpillSurfaceStyle.Hover.animation, value: isHovered)
             .onHover { hovering in
                 hoveredPeriodID = hovering ? filter.id : nil
             }
         }
         .buttonStyle(.plain)
-        .focusEffectDisabled()
     }
 
     private func t(_ key: TokenMeteringTextKey) -> String {

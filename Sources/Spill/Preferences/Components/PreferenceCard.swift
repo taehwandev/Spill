@@ -17,7 +17,7 @@ struct PreferenceCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.badge, style: .continuous)
                         .fill(
                             LinearGradient(
                                 colors: [iconColor, iconColor.opacity(0.78)],
@@ -43,13 +43,21 @@ struct PreferenceCard<Content: View>: View {
         }
         .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color(NSColor.controlBackgroundColor).opacity(0.65))
+            RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.card, style: .continuous)
+                .fill(SpillSurfaceStyle.Surface.cardFill)
         )
-        .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 4)
+        .shadow(
+            color: SpillSurfaceStyle.Shadow.cardColor,
+            radius: SpillSurfaceStyle.Shadow.cardRadius,
+            x: 0,
+            y: SpillSurfaceStyle.Shadow.cardYOffset
+        )
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(Color.primary.opacity(0.09), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.card, style: .continuous)
+                .stroke(
+                    SpillSurfaceStyle.Border.cardStroke(),
+                    lineWidth: SpillSurfaceStyle.Border.hairlineWidth
+                )
         }
     }
 }

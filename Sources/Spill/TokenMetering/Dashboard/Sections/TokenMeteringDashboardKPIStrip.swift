@@ -73,30 +73,27 @@ extension TokenMeteringDashboardKPIStrip {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.card, style: .continuous)
                 .fill(
                     isHovered
                         ? (isTotal ? accent.opacity(0.08) : Color.primary.opacity(0.05))
-                        : Color(NSColor.controlBackgroundColor).opacity(0.65)
+                        : SpillSurfaceStyle.Surface.cardFill
                 )
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.card, style: .continuous)
                 .stroke(
-                    LinearGradient(
-                        colors: isHovered
-                            ? (isTotal ? [accent.opacity(0.35), accent.opacity(0.12)] : [Color.primary.opacity(0.12), Color.primary.opacity(0.04)])
-                            : [Color.primary.opacity(0.09), Color.primary.opacity(0.03)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 0.5
+                    isHovered && isTotal
+                        ? SpillSurfaceStyle.Border.tintedCardStroke(tint: accent, isHovered: true)
+                        : SpillSurfaceStyle.Border.cardStroke(isHovered: isHovered),
+                    lineWidth: SpillSurfaceStyle.Border.hairlineWidth
                 )
         }
+        .animation(SpillSurfaceStyle.Hover.animation, value: hoveredKPI)
         .onHover { hovering in
             hoveredKPI = hovering ? kpi.id : nil
         }
-        .modifier(TokenMeteringLiveUpdateEffect(isActive: isTileLiveUpdated && !isHovered, marker: marker, cornerRadius: 12))
+        .modifier(TokenMeteringLiveUpdateEffect(isActive: isTileLiveUpdated && !isHovered, marker: marker, cornerRadius: SpillSurfaceStyle.Radius.card))
     }
 
     private func comparisonBadge(_ comparison: (delta: Int, percentage: Double)) -> some View {

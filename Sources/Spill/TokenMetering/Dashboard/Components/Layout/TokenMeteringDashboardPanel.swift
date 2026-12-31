@@ -45,20 +45,21 @@ struct TokenMeteringDashboardPanel<Content: View>: View {
         .frame(maxWidth: .infinity, minHeight: minimumHeight, alignment: .topLeading)
         .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color(NSColor.controlBackgroundColor).opacity(0.65))
+            RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.card, style: .continuous)
+                .fill(SpillSurfaceStyle.Surface.cardFill)
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.card, style: .continuous)
                 .stroke(
-                    LinearGradient(
-                        colors: [Color.primary.opacity(0.09), Color.primary.opacity(0.03)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 0.5
+                    SpillSurfaceStyle.Border.cardStroke(),
+                    lineWidth: SpillSurfaceStyle.Border.hairlineWidth
                 )
         }
-        .shadow(color: Color.black.opacity(0.03), radius: 8, x: 0, y: 2)
+        .shadow(
+            color: SpillSurfaceStyle.Shadow.cardColor,
+            radius: SpillSurfaceStyle.Shadow.cardRadius,
+            x: 0,
+            y: SpillSurfaceStyle.Shadow.cardYOffset
+        )
     }
 }
