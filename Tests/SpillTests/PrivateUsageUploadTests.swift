@@ -1153,6 +1153,23 @@ final class PrivateUsageUploadTests: XCTestCase {
         XCTAssertNil(try credentialStore.loadKeyWrappingSecret())
     }
 
+    func testStatusAsyncReportsDisconnectedWhenCredentialIsClearedAfterLocalRead() async throws {
+        let credentialStore = InMemoryPrivateUsageCredentialStore(clearsCredentialAfterFirstLoad: true)
+        try credentialStore.saveCredential(
+            PrivateUsageDeviceCredential(
+                deviceID: "device_server",
+                credential: "spill_device_v1_secret",
+                tokenType: "spill_device_v1",
+                createdAt: Date()
+            )
+        )
+        let coordinator = makeCoordinator(credentialStore: credentialStore, environment: .production)
+
+        let status = await coordinator.statusAsync(isEnabled: true)
+
+        XCTAssertFalse(status.isConnected)
+    }
+
     @MainActor
     func testUploadStoreReflectsDeepLinkConnectionFailureNotification() async throws {
         let coordinator = makeCoordinator(environment: .production)
@@ -3273,6 +3290,8 @@ private final class PrivateUsageRequestRecorder: @unchecked Sendable {
 private final class InMemoryPrivateUsageCredentialStore: PrivateUsageCredentialStoring, @unchecked Sendable {
     private let lock = NSLock()
     private let credentialLoadDelay: TimeInterval
+    /// Stands in for a concurrent revocation check clearing the connection between two reads.
+    private let clearsCredentialAfterFirstLoad: Bool
     private var credential: PrivateUsageDeviceCredential?
     private var keyWrappingSecret: PrivateUsageKeyWrappingSecret?
     private var sealingKeyData: Data? = Data(repeating: 1, count: 32)
@@ -3280,15 +3299,23 @@ private final class InMemoryPrivateUsageCredentialStore: PrivateUsageCredentialS
     private var keyWrappingSecretSaveCount = 0
     private var connectionSaveCount = 0
 
-    init(credentialLoadDelay: TimeInterval = 0) {
+    init(credentialLoadDelay: TimeInterval = 0, clearsCredentialAfterFirstLoad: Bool = false) {
         self.credentialLoadDelay = credentialLoadDelay
+        self.clearsCredentialAfterFirstLoad = clearsCredentialAfterFirstLoad
     }
 
     func loadCredential() throws -> PrivateUsageDeviceCredential? {
         if credentialLoadDelay > 0 {
             Thread.sleep(forTimeInterval: credentialLoadDelay)
         }
-        return lock.withLock { credential }
+        return lock.withLock {
+            defer {
+                if clearsCredentialAfterFirstLoad {
+                    credential = nil
+                }
+            }
+            return credential
+        }
     }
 
     func saveCredential(_ credential: PrivateUsageDeviceCredential) throws {

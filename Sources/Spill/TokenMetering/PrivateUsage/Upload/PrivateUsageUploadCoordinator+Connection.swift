@@ -176,10 +176,12 @@ extension PrivateUsageUploadCoordinator {
             self.status(isEnabled: isEnabled, now: now)
         }.value
 
-        guard localStatus.isConnected,
-              let credential = try? credentialStore.loadCredential()
-        else {
+        guard localStatus.isConnected else {
             return localStatus
+        }
+        // A concurrent revocation check may have cleared the connection since the local read.
+        guard let credential = try? credentialStore.loadCredential() else {
+            return .disconnected
         }
 
         do {
