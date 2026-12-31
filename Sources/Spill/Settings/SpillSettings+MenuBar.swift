@@ -150,72 +150,15 @@ extension SpillSettings {
             .union(menuBarTriggerIconStyle.requiredStatusModules)
     }
 
-    /// Keys that Spill itself writes during prior launches or settings changes. Checked before
-    /// `SpillSettings.init` runs one-time migrations so brand-new installs can receive the
-    /// cream kitten default while existing installs without a saved trigger choice keep the droplet.
-    static let existingInstallationMarkerKeys: [String] = [
-        // One-time migration keys written unconditionally on every prior Spill launch
-        SettingKey<Bool>.sleepGuardDisplayAwakeDefaultMigrated.name,
-        SettingKey<Bool>.statusModuleNetworkDefaultEnabledMigrated.name,
-        SettingKey<Bool>.statusModuleGPUDefaultEnabledMigrated.name,
-        SettingKey<[SpillMenuBarStatusItem: MenuBarStatusPresentationStyle]>.menuBarMetricPresentationStyles.name,
-        // AppKit status-item autosave keys created whenever Spill ran its menu bar item
-        "NSStatusItem Visible dev.spill.status-trigger",
-        "NSStatusItem Preferred Position dev.spill.status-trigger",
-        // User-persisted Spill preferences across domains
-        SettingKey<SpillAppLanguage>.appLanguage.name,
-        SettingKey<SpillAppearanceTheme>.appearanceTheme.name,
-        SettingKey<Bool>.useSpillAnimation.name,
-        SettingKey<Double>.refreshInterval.name,
-        SettingKey<Bool>.hotKeyEnabled.name,
-        SettingKey<[WindowActionKind: WindowActionShortcutKey]>.windowActionShortcutKeys.name,
-        SettingKey<Bool>.sleepGuardKeepsDisplayAwake.name,
-        SettingKey<Bool>.sleepGuardShowsRemainingInMenuBar.name,
-        SettingKey<SleepGuardDuration>.sleepGuardDefaultDuration.name,
-        SettingKey<Bool>.sleepGuardAllowsIndefinite.name,
-        SettingKey<Set<SpillStatusModule>>.enabledStatusModules.name,
-        SettingKey<Bool>.panelStatusValueBold.name,
-        SettingKey<SpillStatusFontDesign>.panelStatusFontDesign.name,
-        SettingKey<Double>.panelStatusValueFontSize.name,
-        SettingKey<Double>.panelSectionSpacing.name,
-        SettingKey<Set<SpillMenuBarStatusItem>>.enabledMenuBarStatusItems.name,
-        SettingKey<MenuBarStatusPresentationStyle>.legacyMenuBarStatusPresentationStyle.name,
-        SettingKey<MenuBarStatusLayoutStyle>.menuBarStatusLayoutStyle.name,
-        SettingKey<Bool>.menuBarStatusCompactMode.name,
-        SettingKey<Bool>.menuBarStatusSplitGroups.name,
-        SettingKey<MenuBarStatusPrecision>.menuBarStatusPrecision.name,
-        SettingKey<MenuBarStatusHighlightThreshold>.menuBarStatusHighlightThreshold.name,
-        SettingKey<Double>.menuBarStatusFontSize.name,
-        SettingKey<Bool>.menuBarStatusTextBold.name,
-        SettingKey<MenuBarTokenDisplayMode>.menuBarTokenDisplayMode.name,
-        SettingKey<[String: String]>.tokenUsageLocalAliases.name,
-        SettingKey<Bool>.tokenUsageShowAdvancedTools.name,
-        SettingKey<TokenUsageInputScope>.tokenUsageInputScope.name,
-        SettingKey<Set<TokenUsageAITool>>.hiddenTokenUsageAITools.name,
-        SettingKey<Set<LocalAIToolKind>>.hiddenLocalAIToolKinds.name,
-        SettingKey<PrivateUsageUploadEnvironment>.privateUsageUploadEnvironment.name,
-        SettingKey<Bool>.privateUsageUploadEnabled(for: .production).name,
-        SettingKey<Bool>.privateUsageUploadEnabled(for: .development).name,
-        SettingKey<Bool>.tokenUsageDashboardOnboardingPreviewEnabled.name
-    ]
-
-    static func hasPersistedInstallationMarkers(in defaults: UserDefaults) -> Bool {
-        existingInstallationMarkerKeys.contains { defaults.object(forKey: $0) != nil }
-    }
-
-    static func loadMenuBarTriggerIconStyle(
-        from defaults: UserDefaults,
-        isExistingInstallation: Bool
-    ) -> MenuBarTriggerIconStyle {
-        if let stored = defaults.storedObject(for: .menuBarTriggerIconStyle) {
-            return MenuBarTriggerIconStyle.normalized(rawValue: stored as? String)
+    /// Only the four cats are choices. Any other saved value — an earlier style, or one this
+    /// build does not know — is rewritten to the line cat, which is also the new-install default.
+    static func loadMenuBarTriggerIconStyle(from defaults: UserDefaults) -> MenuBarTriggerIconStyle {
+        let style = defaults.value(for: .menuBarTriggerIconStyle)
+        if let stored = defaults.storedObject(for: .menuBarTriggerIconStyle),
+           stored as? String != style.rawValue {
+            defaults.store(style, for: .menuBarTriggerIconStyle)
         }
-
-        let resolved: MenuBarTriggerIconStyle = isExistingInstallation
-            ? MenuBarTriggerIconStyle.defaultStyle
-            : MenuBarTriggerIconStyle.freshInstallDefaultStyle
-        defaults.store(resolved, for: .menuBarTriggerIconStyle)
-        return resolved
+        return style
     }
 
     /// Styles became per-item after one style applied to every metric; the old single style seeds

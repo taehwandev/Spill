@@ -749,51 +749,54 @@ final class MenuBarStatusContentViewTests: XCTestCase {
         XCTAssertEqual(groups.ai.map(\.kind), [.ai])
     }
 
-    func testDropTriggerRendersCustomWaterdropGlyph() {
-        let image = MenuBarTriggerIconRenderer.image(
-            style: .spill,
-            size: 18
-        )
-
-        XCTAssertNotNil(image)
-        XCTAssertEqual(image?.size, NSSize(width: 18, height: 18))
-    }
-
-    func testColorKittenTriggerWidensChipAndPreservesAdjacentHitTargets() {
-        let kittenTrigger = MenuBarStatusSegment(
-            kind: .trigger,
-            title: "Spill",
-            shortTitle: "Spill",
-            value: "",
-            displayText: "",
-            usageRatio: 0,
-            state: .normal,
-            symbolName: "cat.fill",
-            visualStyle: .trigger(.kittenCream)
-        )
-        let classicTrigger = makeTriggerSegment()
+    func testEveryCatKeepsTheTriggerChipWidthAndAdjacentHitTargets() {
         let caffeine = makeCaffeineSegment(value: "15m", active: true)
         let cpu = makeStatusSegment(kind: .cpu, value: "24.0%")
-
-        XCTAssertGreaterThan(
-            MenuBarStatusContentView.preferredWidth(for: [kittenTrigger]),
-            MenuBarStatusContentView.preferredWidth(for: [classicTrigger])
-        )
-        XCTAssertEqual(MenuBarStatusContentView.preferredWidth(for: [kittenTrigger]), 30)
-
-        let inlineView = makeLaidOutView(segments: [caffeine, kittenTrigger, cpu])
         let caffeineWidth = MenuBarStatusContentView.preferredWidth(for: [caffeine])
-        XCTAssertEqual(inlineView.segmentKind(atContentPoint: NSPoint(x: 6, y: 11)), .caffeine)
-        XCTAssertEqual(inlineView.segmentKind(atContentPoint: NSPoint(x: caffeineWidth + 15, y: 11)), .trigger)
-        XCTAssertEqual(inlineView.segmentKind(atContentPoint: NSPoint(x: inlineView.frame.width - 10, y: 11)), .cpu)
 
-        let groupedView = makeLaidOutView(
-            segments: [caffeine.badgeMenuBarSegment(), kittenTrigger],
-            groupsMainCaffeine: true
-        )
-        XCTAssertEqual(groupedView.frame.width, 50)
-        XCTAssertEqual(groupedView.segmentKind(atContentPoint: NSPoint(x: 10, y: 11)), .trigger)
-        XCTAssertEqual(groupedView.segmentKind(atContentPoint: NSPoint(x: 42, y: 11)), .caffeine)
+        for style in MenuBarTriggerIconStyle.allCases {
+            let trigger = MenuBarStatusSegment(
+                kind: .trigger,
+                title: "Spill",
+                shortTitle: "Spill",
+                value: "",
+                displayText: "",
+                usageRatio: 0,
+                state: .normal,
+                symbolName: style.symbolName,
+                visualStyle: .trigger(style)
+            )
+            XCTAssertEqual(MenuBarStatusContentView.preferredWidth(for: [trigger]), 24, "\(style)")
+
+            let inlineView = makeLaidOutView(segments: [caffeine, trigger, cpu])
+            XCTAssertEqual(inlineView.segmentKind(atContentPoint: NSPoint(x: 6, y: 11)), .caffeine)
+            XCTAssertEqual(
+                inlineView.segmentKind(atContentPoint: NSPoint(x: caffeineWidth + 12, y: 11)), .trigger
+            )
+            XCTAssertEqual(
+                inlineView.segmentKind(atContentPoint: NSPoint(x: inlineView.frame.width - 10, y: 11)), .cpu
+            )
+
+            let groupedView = makeLaidOutView(
+                segments: [caffeine.badgeMenuBarSegment(), trigger],
+                groupsMainCaffeine: true
+            )
+            XCTAssertEqual(groupedView.frame.width, 42, "\(style)")
+            XCTAssertEqual(groupedView.segmentKind(atContentPoint: NSPoint(x: 10, y: 11)), .trigger)
+            XCTAssertEqual(groupedView.segmentKind(atContentPoint: NSPoint(x: 34, y: 11)), .caffeine)
+
+            for view in [inlineView, groupedView] {
+                let icons = imageViews(in: view).filter {
+                    $0.image === MenuBarTriggerIconRenderer.image(style: style, size: 18)
+                }
+                XCTAssertEqual(icons.count, 1, "\(style) draws its cat")
+                XCTAssertEqual(icons.first?.contentTintColor, .labelColor, "\(style) takes the system menu bar color")
+            }
+        }
+    }
+
+    private func imageViews(in view: NSView) -> [NSImageView] {
+        view.subviews.flatMap { ($0 as? NSImageView).map { [$0] } ?? imageViews(in: $0) }
     }
 
     private func makeLaidOutView(

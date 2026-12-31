@@ -1,9 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// Visual 4x2 card gallery for selecting the menu bar trigger icon.
+/// One row of four cat cards for selecting the menu bar trigger icon.
 /// Only the selected or hovered card animates (when Spill animation is enabled);
-/// keyboard arrows and VoiceOver traits are supported across all eight options.
+/// left and right arrows and VoiceOver traits are supported across all four.
 @MainActor
 struct MenuBarTriggerIconGallery: View {
     private static let columnCount = 4
@@ -21,7 +21,7 @@ struct MenuBarTriggerIconGallery: View {
     )
 
     var body: some View {
-        let styles = MenuBarTriggerIconStyle.selectableCases
+        let styles = MenuBarTriggerIconStyle.allCases
         LazyVGrid(columns: columns, spacing: 10) {
             ForEach(Array(styles.enumerated()), id: \.element.id) { index, style in
                 MenuBarTriggerIconCard(
@@ -50,12 +50,6 @@ struct MenuBarTriggerIconGallery: View {
                 .onKeyPress(.rightArrow) {
                     moveSelection(from: index, delta: 1, in: styles)
                 }
-                .onKeyPress(.upArrow) {
-                    moveSelection(from: index, delta: -Self.columnCount, in: styles)
-                }
-                .onKeyPress(.downArrow) {
-                    moveSelection(from: index, delta: Self.columnCount, in: styles)
-                }
             }
         }
         .accessibilityElement(children: .contain)
@@ -81,7 +75,7 @@ struct MenuBarTriggerIconGallery: View {
 @MainActor
 private struct MenuBarTriggerIconCard: View {
     private static let artworkSlotHeight: CGFloat = 36
-    private static let classicIconHeight: CGFloat = 26
+    private static let iconHeight: CGFloat = 26
 
     let style: MenuBarTriggerIconStyle
     let isSelected: Bool
@@ -149,9 +143,9 @@ private struct MenuBarTriggerIconCard: View {
 
     @ViewBuilder
     private var artworkView: some View {
-        if shouldAnimateCard {
-            TimelineView(.animation(minimumInterval: MenuBarTriggerPreviewClock.frameInterval)) { context in
-                let elapsed = context.date.timeIntervalSince(animationStartDate ?? context.date)
+        if shouldAnimateCard, let animationStartDate {
+            TimelineView(MenuBarTriggerPreviewSchedule(style: style, start: animationStartDate)) { context in
+                let elapsed = context.date.timeIntervalSince(animationStartDate)
                 let phase = MenuBarTriggerPreviewClock.phase(
                     for: style,
                     elapsed: elapsed,
@@ -166,21 +160,19 @@ private struct MenuBarTriggerIconCard: View {
 
     @ViewBuilder
     private func iconImage(phase: CGFloat) -> some View {
-        let renderHeight = style.isColorKitten ? Self.artworkSlotHeight : Self.classicIconHeight
-        let displaySize = style.iconSize(forHeight: renderHeight)
         if let image = MenuBarTriggerIconRenderer.image(
             style: style,
             phase: phase,
-            size: renderHeight
+            size: Self.iconHeight
         ) {
             Image(nsImage: image)
                 .resizable()
                 .interpolation(.high)
                 .antialiased(true)
-                .frame(width: displaySize.width, height: displaySize.height)
+                .frame(width: Self.iconHeight, height: Self.iconHeight)
                 .foregroundStyle(Color.primary)
         } else {
-            Image(systemName: style.symbolName(isActive: false))
+            Image(systemName: style.symbolName)
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(Color.primary)
         }

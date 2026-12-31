@@ -557,7 +557,7 @@ final class TokenUsageStoreTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: wordmarkURL.path))
         XCTAssertTrue(package.contains(".process(\"Resources/Brand\")"))
         XCTAssertTrue(brandLockupView.contains("struct SpillBrandLockupView"))
-        XCTAssertTrue(brandLockupView.contains("var markStyle: MenuBarTriggerIconStyle?"))
+        XCTAssertTrue(brandLockupView.contains("var markStyle: SpillBrandMarkStyle?"))
         XCTAssertTrue(brandLockupView.contains("if let markStyle"))
         let wordmarkImage = try Self.source(named: "SpillBrandWordmarkImage.swift")
         XCTAssertTrue(brandLockupView.contains("SpillBrandWordmarkImage.shared"))

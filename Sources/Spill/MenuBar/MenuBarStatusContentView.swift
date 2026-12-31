@@ -9,9 +9,7 @@ final class MenuBarStatusContentView: NSView {
     private static let triggerChipHeight: CGFloat = 20
     private static let iconOnlyChipWidth: CGFloat = 20
     private static let triggerChipWidth: CGFloat = 24
-    private static let wideTriggerChipWidth: CGFloat = 30
     private static let mainWithCaffeineChipWidth: CGFloat = 42
-    private static let wideMainWithCaffeineChipWidth: CGFloat = 50
     private static let compactStackChipMinWidth: CGFloat = 32
     private static let compactStackHorizontalPadding: CGFloat = 12
     fileprivate static let compactStackIconSize: CGFloat = 7
@@ -280,10 +278,10 @@ extension MenuBarStatusContentView {
         switch descriptor {
         case let .single(segment):
             return chipWidth(for: segment, textFontSize: textFontSize, textIsBold: textIsBold)
-        case let .main(trigger, caffeine):
+        case let .main(_, caffeine):
             return caffeine == nil
-                ? triggerChipWidth(for: trigger)
-                : mainWithCaffeineChipWidth(for: trigger)
+                ? triggerChipWidth
+                : mainWithCaffeineChipWidth
         case let .compactStack(segments):
             return compactStackChipWidth(for: segments, textFontSize: textFontSize, textIsBold: textIsBold)
         case let .vertical(segment):
@@ -416,27 +414,13 @@ extension MenuBarStatusContentView {
         }
     }
 
-    private static func triggerChipWidth(for segment: MenuBarStatusSegment) -> CGFloat {
-        if case let .trigger(style) = segment.visualStyle, style.isColorKitten {
-            return wideTriggerChipWidth
-        }
-        return triggerChipWidth
-    }
-
-    private static func mainWithCaffeineChipWidth(for trigger: MenuBarStatusSegment) -> CGFloat {
-        if case let .trigger(style) = trigger.visualStyle, style.isColorKitten {
-            return wideMainWithCaffeineChipWidth
-        }
-        return mainWithCaffeineChipWidth
-    }
-
     private static func chipWidth(
         for segment: MenuBarStatusSegment,
         textFontSize: CGFloat,
         textIsBold: Bool
     ) -> CGFloat {
         if segment.kind == .trigger {
-            return triggerChipWidth(for: segment)
+            return triggerChipWidth
         }
 
         guard !segment.value.isEmpty else {
@@ -677,36 +661,27 @@ extension MenuBarMainTriggerChipView {
         badgeLabel.setContentHuggingPriority(.required, for: .horizontal)
     }
 
-    private var triggerIconWidth: CGFloat {
-        if case let .trigger(style) = trigger.visualStyle {
-            return style.iconSize(forHeight: 18).width
-        }
-        return 18
-    }
-
     private func installSubviews() {
         addSubview(triggerIconView)
-        let iconWidth = triggerIconWidth
 
         if caffeine == nil {
             NSLayoutConstraint.activate([
                 triggerIconView.centerXAnchor.constraint(equalTo: centerXAnchor),
                 triggerIconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-                triggerIconView.widthAnchor.constraint(equalToConstant: iconWidth),
+                triggerIconView.widthAnchor.constraint(equalToConstant: 18),
                 triggerIconView.heightAnchor.constraint(equalToConstant: 18)
             ])
             return
         }
 
         addSubview(caffeineIconView)
-        let isWideTrigger = iconWidth > 18
         NSLayoutConstraint.activate([
             triggerIconView.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 15),
             triggerIconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            triggerIconView.widthAnchor.constraint(equalToConstant: iconWidth),
+            triggerIconView.widthAnchor.constraint(equalToConstant: 18),
             triggerIconView.heightAnchor.constraint(equalToConstant: 18),
 
-            caffeineIconView.centerXAnchor.constraint(equalTo: trailingAnchor, constant: isWideTrigger ? -12 : -14),
+            caffeineIconView.centerXAnchor.constraint(equalTo: trailingAnchor, constant: -14),
             caffeineIconView.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 0.5),
             caffeineIconView.widthAnchor.constraint(equalToConstant: 16),
             caffeineIconView.heightAnchor.constraint(equalToConstant: 16)
@@ -729,8 +704,9 @@ extension MenuBarMainTriggerChipView {
 extension MenuBarMainTriggerChipView {
     private func refreshColors() {
         if triggerUsesCustomIcon {
-            // Trigger icons use fixed colors, so an appearance change needs no CoreGraphics re-render.
-            triggerIconView.setContentTintColorIfChanged(nil)
+            // Trigger cats are template images, so they take the same system label color as the
+            // symbols beside them in light, dark, and highlighted menu bars.
+            triggerIconView.setContentTintColorIfChanged(.labelColor)
         } else {
             triggerIconView.setContentTintColorIfChanged(triggerColor)
         }

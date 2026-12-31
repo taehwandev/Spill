@@ -1,5 +1,7 @@
 import AppKit
+import ImageIO
 import SwiftUI
+import UniformTypeIdentifiers
 import XCTest
 @testable import Spill
 
@@ -60,31 +62,25 @@ final class MenuBarSettingsVisualPreviewTests: XCTestCase {
         }
     }
 
-    func testRenderLiveMenuBarKittensWhenRequested() throws {
+    func testRenderLiveMenuBarCatsWhenRequested() throws {
         guard let outputPath = ProcessInfo.processInfo.environment["SPILL_SETTINGS_PREVIEW_DIR"] else {
-            throw XCTSkip("Set SPILL_SETTINGS_PREVIEW_DIR to render live menu bar kitten previews")
+            throw XCTSkip("Set SPILL_SETTINGS_PREVIEW_DIR to render live menu bar cat previews")
         }
         let directory = URL(fileURLWithPath: outputPath)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
         _ = NSApplication.shared
 
-        let styles: [(label: String, style: MenuBarTriggerIconStyle)] = [
-            ("K1 크림", .kittenCream),
-            ("K2 치즈", .kittenCheese),
-            ("K3 회색", .kittenGray),
-            ("K4 삼색", .kittenCalico)
-        ]
-
         let themes: [(filename: String, appearance: NSAppearance.Name, barFill: NSColor, pressed: Bool)] = [
-            ("menubar-kittens-light.png", .aqua, NSColor(calibratedRed: 0.91, green: 0.93, blue: 0.95, alpha: 1), false),
-            ("menubar-kittens-dark.png", .darkAqua, NSColor(calibratedRed: 0.16, green: 0.17, blue: 0.21, alpha: 1), false),
-            ("menubar-kittens-pressed.png", .darkAqua, NSColor(calibratedRed: 0.16, green: 0.17, blue: 0.21, alpha: 1), true)
+            ("menubar-light.png", .aqua, NSColor(calibratedRed: 0.91, green: 0.93, blue: 0.95, alpha: 1), false),
+            ("menubar-dark.png", .darkAqua, NSColor(calibratedRed: 0.16, green: 0.17, blue: 0.21, alpha: 1), false),
+            ("menubar-pressed-light.png", .aqua, NSColor(calibratedRed: 0.91, green: 0.93, blue: 0.95, alpha: 1), true),
+            ("menubar-pressed-dark.png", .darkAqua, NSColor(calibratedRed: 0.16, green: 0.17, blue: 0.21, alpha: 1), true)
         ]
 
         for theme in themes {
             let png = try renderMenuBarComparisonSheet(
-                styles: styles,
+                styles: MenuBarTriggerIconStyle.allCases.map { ($0.title(appLanguage: .korean), $0) },
                 appearanceName: theme.appearance,
                 barFill: theme.barFill,
                 pressed: theme.pressed
@@ -92,6 +88,77 @@ final class MenuBarSettingsVisualPreviewTests: XCTestCase {
             try png.write(to: directory.appendingPathComponent(theme.filename), options: .atomic)
             XCTAssertGreaterThan(png.count, 3_000)
         }
+    }
+
+    /// One GIF per cat: each clip at its real frame rate, with the long rest shortened to 1.5s
+    /// so the whole routine can be watched in one loop.
+    func testRenderCatMotionGIFsWhenRequested() throws {
+        guard let outputPath = ProcessInfo.processInfo.environment["SPILL_SETTINGS_PREVIEW_DIR"] else {
+            throw XCTSkip("Set SPILL_SETTINGS_PREVIEW_DIR to render cat motion GIFs")
+        }
+        let directory = URL(fileURLWithPath: outputPath)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        for style in MenuBarTriggerIconStyle.allCases {
+            let motion = TriggerIconMotion.forStyle(style)
+            var frames: [(phase: CGFloat, delay: Double)] = []
+            for clip in motion.clips.indices {
+                frames.append((0, 1.5))
+                frames += (1...motion.frameCount(clip: clip)).map {
+                    (motion.phase(clip: clip, frame: $0), motion.frameInterval)
+                }
+            }
+            let url = directory.appendingPathComponent("\(style.rawValue).gif")
+            let destination = try XCTUnwrap(
+                CGImageDestinationCreateWithURL(url as CFURL, UTType.gif.identifier as CFString, frames.count, nil)
+            )
+            CGImageDestinationSetProperties(
+                destination,
+                [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary
+            )
+            for frame in frames {
+                CGImageDestinationAddImage(
+                    destination,
+                    try gifFrame(style: style, phase: frame.phase),
+                    [kCGImagePropertyGIFDictionary: [
+                        kCGImagePropertyGIFDelayTime: frame.delay,
+                        kCGImagePropertyGIFUnclampedDelayTime: frame.delay
+                    ]] as CFDictionary
+                )
+            }
+            XCTAssertTrue(CGImageDestinationFinalize(destination))
+        }
+    }
+
+    /// Dark and light tiles, each with a large cat and the 36px and 18px menu bar sizes.
+    private func gifFrame(style: MenuBarTriggerIconStyle, phase: CGFloat) throws -> CGImage {
+        let width = 440
+        let height = 200
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+
+        for (index, isDark) in [true, false].enumerated() {
+            let originX = CGFloat(index) * 220
+            NSColor(white: isDark ? 0.14 : 0.93, alpha: 1).setFill()
+            NSRect(x: originX, y: 0, width: 220, height: 200).fill()
+            for (size, x, y) in [(CGFloat(130), CGFloat(45), CGFloat(60)), (36, 60, 14), (18, 140, 22)] {
+                let glyph = try XCTUnwrap(MenuBarTriggerIconRenderer.image(style: style, phase: phase, size: size))
+                let tinted = NSImage(size: glyph.size, flipped: false) { rect in
+                    glyph.draw(in: rect)
+                    NSColor(white: isDark ? 0.96 : 0.10, alpha: 1).setFill()
+                    rect.fill(using: .sourceAtop)
+                    return true
+                }
+                tinted.draw(in: NSRect(x: originX + x, y: y, width: size, height: size))
+            }
+        }
+        return try XCTUnwrap(context.makeImage())
     }
 
     private func renderMenuBarComparisonSheet(
@@ -203,7 +270,7 @@ final class MenuBarSettingsVisualPreviewTests: XCTestCase {
             displayText: "",
             usageRatio: 0,
             state: .normal,
-            symbolName: triggerStyle.symbolName(isActive: false),
+            symbolName: triggerStyle.symbolName,
             visualStyle: .trigger(triggerStyle),
             animates: false
         )

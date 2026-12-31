@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// Single unified realistic macOS menu bar preview shown at the top of the Menu Bar
-/// Preferences tab. Uses real menu bar colors (black/white for monochrome glyphs, full color
-/// for K1-K4 kittens and the brand droplet) and real animation timing.
+/// Preferences tab. Uses real menu bar colors (the cats are black or white template glyphs)
+/// and real animation timing.
 @MainActor
 struct MenuBarLivePreviewStrip: View {
     @ObservedObject var settings: SpillSettings
@@ -114,9 +114,8 @@ struct MenuBarLivePreviewStrip: View {
     @ViewBuilder
     private var animatedTriggerIcon: some View {
         let style = settings.menuBarTriggerIconStyle
-        let isAnimated = settings.useSpillAnimation && style.animates
-        if isAnimated {
-            TimelineView(.animation(minimumInterval: MenuBarTriggerPreviewClock.frameInterval)) { context in
+        if settings.useSpillAnimation && style.animates {
+            TimelineView(MenuBarTriggerPreviewSchedule(style: style, start: animationStartDate)) { context in
                 let elapsed = context.date.timeIntervalSince(animationStartDate)
                 let phase = MenuBarTriggerPreviewClock.phase(
                     for: style,
@@ -131,8 +130,7 @@ struct MenuBarLivePreviewStrip: View {
     }
 
     private func triggerIconImage(style: MenuBarTriggerIconStyle, phase: CGFloat) -> some View {
-        let iconSize = style.iconSize(forHeight: 18)
-        return Group {
+        Group {
             if let image = MenuBarTriggerIconRenderer.image(
                 style: style,
                 phase: phase,
@@ -142,10 +140,10 @@ struct MenuBarLivePreviewStrip: View {
                     .resizable()
                     .interpolation(.high)
                     .antialiased(true)
-                    .frame(width: iconSize.width, height: iconSize.height)
+                    .frame(width: 18, height: 18)
                     .foregroundStyle(Color.primary)
             } else {
-                Image(systemName: style.symbolName(isActive: false))
+                Image(systemName: style.symbolName)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color.primary)
             }

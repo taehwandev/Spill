@@ -20,7 +20,7 @@ final class MenuBarAppearanceObservationTests: XCTestCase {
         await assertChange(\.menuBarStatusHighlightThreshold, key: .menuBarStatusHighlightThreshold,
                            value: .ninety, name: "menu_bar_status_highlight_threshold")
         await assertChange(\.menuBarTriggerIconStyle, key: .menuBarTriggerIconStyle,
-                           value: .dropCat, name: "menu_bar_trigger_icon_style")
+                           value: .catSleeping, name: "menu_bar_trigger_icon_style")
         await assertChange(\.menuBarTokenDisplayMode, key: .menuBarTokenDisplayMode,
                            value: .total, name: "menu_bar_token_display_mode")
         await assertChange(\.useSpillAnimation, key: .useSpillAnimation,
@@ -83,7 +83,7 @@ final class MenuBarAppearanceObservationTests: XCTestCase {
     #if DEBUG
     func testAnimationToggleStopsAndRestartsWithoutAPeriodicStatusLoop() async {
         let settings = SpillSettings(defaults: makeDefaults())
-        settings.menuBarTriggerIconStyle = .spill
+        settings.menuBarTriggerIconStyle = .catLine
         settings.enabledMenuBarStatusItems = []
         XCTAssertNil(SystemStatusRefreshCoordinator.interval(
             isPanelVisible: false, hasMenuBarItems: false,
@@ -101,7 +101,7 @@ final class MenuBarAppearanceObservationTests: XCTestCase {
             }
         }
         XCTAssertTrue(animator.isRunningForTesting)
-        animator.startBurstForTesting()
+        animator.startClipForTesting()
         animator.advanceFrameForTesting()
         XCTAssertTrue(animator.hasFrameTimerForTesting)
 
@@ -117,14 +117,14 @@ final class MenuBarAppearanceObservationTests: XCTestCase {
         settings.useSpillAnimation = false
         await fulfillment(of: [stopped], timeout: 1)
         XCTAssertFalse(animator.isRunningForTesting)
-        XCTAssertFalse(animator.hasIdleTimerForTesting)
+        XCTAssertFalse(animator.hasRestTimerForTesting)
         XCTAssertFalse(animator.hasFrameTimerForTesting)
         XCTAssertEqual(animator.phase, 0)
 
         settings.useSpillAnimation = true
         await fulfillment(of: [restarted], timeout: 1)
         XCTAssertTrue(animator.isRunningForTesting)
-        XCTAssertTrue(animator.hasIdleTimerForTesting)
+        XCTAssertTrue(animator.hasRestTimerForTesting)
     }
     #endif
 

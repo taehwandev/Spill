@@ -51,7 +51,7 @@ extension StatusItemController {
             displayText: "",
             usageRatio: triggerIconStyle.usesPerformanceEffect ? performanceEffect.usageRatio : 0,
             state: triggerState,
-            symbolName: triggerIconStyle.symbolName(isActive: isSpillBarVisible),
+            symbolName: triggerIconStyle.symbolName,
             visualStyle: .trigger(triggerIconStyle),
             animates: settings.useSpillAnimation && triggerIconStyle.animates
         )

@@ -89,7 +89,7 @@ extension MenuBarMetricChipView {
             NSLayoutConstraint.activate([
                 iconView.centerXAnchor.constraint(equalTo: centerXAnchor),
                 iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-                iconView.widthAnchor.constraint(equalToConstant: iconWidth),
+                iconView.widthAnchor.constraint(equalToConstant: iconSize),
                 iconView.heightAnchor.constraint(equalToConstant: iconSize)
             ])
             return
@@ -115,8 +115,9 @@ extension MenuBarMetricChipView {
         let color = statusColor
         valueLabel.setTextColorIfChanged(segment.state == .unavailable ? .secondaryLabelColor : .labelColor)
         if hasCustomTriggerIcon {
-            // Trigger icons use fixed colors, so an appearance change needs no CoreGraphics re-render.
-            iconView.setContentTintColorIfChanged(nil)
+            // Trigger cats are template images, so they take the same system label color as the
+            // symbols beside them in light, dark, and highlighted menu bars.
+            iconView.setContentTintColorIfChanged(.labelColor)
         } else {
             iconView.setContentTintColorIfChanged(color.withAlphaComponent(segment.state == .unavailable ? 0.5 : 1.0))
         }
@@ -144,13 +145,6 @@ extension MenuBarMetricChipView {
             return 8.5
         }
         return segment.kind == .trigger ? 18 : 13
-    }
-
-    var iconWidth: CGFloat {
-        if case let .trigger(style) = segment.visualStyle {
-            return style.iconSize(forHeight: iconSize).width
-        }
-        return iconSize
     }
 
     var symbolPointSize: CGFloat {

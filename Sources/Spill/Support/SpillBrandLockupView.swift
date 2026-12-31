@@ -3,7 +3,7 @@ import SwiftUI
 
 struct SpillBrandLockupView: View {
     let subtitle: String?
-    var markStyle: MenuBarTriggerIconStyle?
+    var markStyle: SpillBrandMarkStyle?
     var showsAIMark: Bool = false
     var iconSize: CGFloat = 34
     var titleFontSize: CGFloat = 13
@@ -46,10 +46,11 @@ struct SpillBrandLockupView: View {
         .accessibilityLabel(Text(accessibilityLabelText))
     }
 
-    /// The lockup always shows the brand droplet; menu bar characters are a
-    /// trigger choice, not an alternate brand mark.
-    private func brandMark(_ markStyle: MenuBarTriggerIconStyle) -> some View {
-        SpillBrandIconView()
+    private func brandMark(_ markStyle: SpillBrandMarkStyle) -> some View {
+        switch markStyle {
+        case .spill:
+            return SpillBrandIconView()
+        }
     }
 
     @ViewBuilder

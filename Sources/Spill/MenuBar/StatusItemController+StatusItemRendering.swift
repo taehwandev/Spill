@@ -153,7 +153,7 @@ extension StatusItemController {
             return
         }
 
-        let symbolName = triggerIconStyle.symbolName(isActive: isSpillBarVisible)
+        let symbolName = triggerIconStyle.symbolName
         if let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "Spill")?.withSymbolConfiguration(config) {
             image.isTemplate = true
             button.image = image
