@@ -20,6 +20,11 @@ const READ_CHUNK_BYTES = 4 * 1024 * 1024;
 // keeps one corrupt session file from stalling every later run.
 const MAX_CARRY_BYTES = MAX_LINE_BYTES * 2;
 const MAX_TRACKED_SESSION_FILES = 2000;
+// The label timeline is append-only and grows without bound, so it is read
+// backwards only as far as imported events can reach. The span bound is the
+// setup helper's --ttl-minutes ceiling; the slack absorbs out-of-order appends.
+const TIMELINE_BLOCK_BYTES = 64 * 1024;
+const TIMELINE_REACH_MS = (240 + 60) * 60 * 1000;
 const WRITE_TOOL_NAMES = new Set([
   "apply_patch",
   "edit",
@@ -164,7 +169,6 @@ const labelPath =
     "label-context",
     "codex.json",
   );
-const runtimeLabel = await readRuntimeLabelTimeline(labelPath, "codex");
 
 const strict = options.strict || process.env.SPILL_TOKEN_USAGE_IMPORT_STRICT === "1";
 const dryRun = options.dryRun;
@@ -190,6 +194,8 @@ const afterDate = options.all
 if (Number.isNaN(afterDate.getTime())) {
   fail("invalid_after", true);
 }
+
+const runtimeLabel = await readRuntimeLabelTimeline(labelPath, "codex", afterDate);
 
 const seedOffsets = options.seedOffsets;
 // Explicit whole-history passes are install, migration, and repair steps that
@@ -942,7 +948,7 @@ async function readQueuedInboxSpanIDs(path) {
   return spanIDs;
 }
 
-async function readRuntimeLabelTimeline(path, expectedTool) {
+async function readRuntimeLabelTimeline(path, expectedTool, after) {
   const entries = [];
   const current = await readRuntimeLabel(path, expectedTool);
   if (current?.hasLabel) entries.push(current);
@@ -950,22 +956,67 @@ async function readRuntimeLabelTimeline(path, expectedTool) {
   const timelinePath = path.endsWith(".json")
     ? path.slice(0, -".json".length) + "-timeline.jsonl"
     : `${path}-timeline.jsonl`;
+  entries.push(...await readTimelineSince(timelinePath, expectedTool, after.getTime() - TIMELINE_REACH_MS));
+
+  return indexLabelEntries(entries);
+}
+
+/// Entries of the newest timeline blocks, in file order, back to the first block
+/// that is entirely older than the cutoff.
+async function readTimelineSince(path, expectedTool, cutoffMS) {
+  const handle = await open(path, "r").catch(() => null);
+  // Missing timelines are expected on fresh installs.
+  if (!handle) return [];
+  const blocks = [];
   try {
-    const raw = await readFile(timelinePath, "utf8");
-    for (const line of raw.split(/\r?\n/)) {
-      if (!line.trim()) continue;
-      try {
-        const entry = codexStateLabelSupport.parseRuntimeLabel(JSON.parse(line), expectedTool);
-        if (entry?.hasLabel) entries.push(entry);
-      } catch {
-        // Ignore corrupt timeline lines; labels are optional metadata.
+    let end = (await handle.stat()).size;
+    let partialLine = Buffer.alloc(0);
+    while (end > 0) {
+      const start = Math.max(0, end - TIMELINE_BLOCK_BYTES);
+      const buffer = Buffer.alloc(end - start);
+      await handle.read(buffer, 0, buffer.length, start);
+      let block = Buffer.concat([buffer, partialLine]);
+      end = start;
+      partialLine = Buffer.alloc(0);
+      if (start > 0) {
+        // The first line may begin in the previous block.
+        const boundary = block.indexOf(0x0a);
+        partialLine = boundary < 0 ? block : block.subarray(0, boundary);
+        block = boundary < 0 ? Buffer.alloc(0) : block.subarray(boundary + 1);
       }
+
+      const entries = [];
+      let newest = -Infinity;
+      for (const line of block.toString("utf8").split(/\r?\n/)) {
+        if (!line.trim()) continue;
+        const entry = codexStateLabelSupport.parseRuntimeLabel(safeJSON(line), expectedTool);
+        if (!entry?.hasLabel) continue;
+        entries.push(entry);
+        if (entry.updatedAt) newest = Math.max(newest, entry.updatedAt.getTime());
+      }
+      blocks.push(entries);
+      if (newest !== -Infinity && newest < cutoffMS) break;
     }
   } catch {
-    // Missing timelines are expected on fresh installs.
+    // Labels are optional metadata.
+  } finally {
+    await handle.close().catch(() => {});
   }
+  return blocks.reverse().flat();
+}
 
-  return { hasLabel: entries.length > 0, entries };
+/// Orders dated entries for binary search. Among equal update times the earlier
+/// input entry sorts last, so the backwards walk meets it first.
+function indexLabelEntries(entries) {
+  const dated = entries
+    .map((entry, order) => ({ entry, order }))
+    .filter(({ entry }) => entry.updatedAt && entry.expiresAt)
+    .sort((left, right) =>
+      left.entry.updatedAt - right.entry.updatedAt || right.order - left.order)
+    .map(({ entry }) => entry);
+  const longestMS = dated.reduce(
+    (longest, entry) => Math.max(longest, entry.expiresAt - entry.updatedAt), 0);
+  return { entries: dated, longestMS };
 }
 
 async function readRuntimeLabel(path, expectedTool) {
@@ -977,23 +1028,26 @@ async function readRuntimeLabel(path, expectedTool) {
 }
 
 function labelForTimestamp(labelTimeline, timestamp) {
-  if (!labelTimeline?.hasLabel || !Array.isArray(labelTimeline.entries)) return {};
   if (!(timestamp instanceof Date) || Number.isNaN(timestamp.getTime())) return {};
-  let label = null;
-  for (const entry of labelTimeline.entries) {
-    if (!entry.updatedAt || !entry.expiresAt) continue;
-    if (entry.updatedAt && timestamp < entry.updatedAt) continue;
-    if (entry.expiresAt && timestamp > entry.expiresAt) continue;
-    if (!label || (entry.updatedAt && (!label.updatedAt || entry.updatedAt > label.updatedAt))) {
-      label = entry;
-    }
+  const { entries, longestMS } = labelTimeline;
+  let low = 0;
+  let high = entries.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (entries[middle].updatedAt <= timestamp) low = middle + 1;
+    else high = middle;
   }
-  if (!label) return {};
-  return {
-    taskType: label.taskType,
-    stage: label.stage,
-    projectID: label.projectID,
-  };
+  for (let index = low - 1; index >= 0; index -= 1) {
+    const label = entries[index];
+    if (timestamp - label.updatedAt > longestMS) break;
+    if (timestamp > label.expiresAt) continue;
+    return {
+      taskType: label.taskType,
+      stage: label.stage,
+      projectID: label.projectID,
+    };
+  }
+  return {};
 }
 
 function optionalDate(value) {

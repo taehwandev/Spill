@@ -18,7 +18,12 @@ Install: add to ~/.claude/settings.json (or .claude/settings.json) Stop hooks:
     "command": "python3 /path/to/spill-hook.py",
     "timeout": 5
   }
+
+The hook runner waits for this process, so the common case (a few new
+transcript bytes) runs inline. A larger backlog is handed to a detached child in
+its own session, which the runner neither waits for nor kills with the hook.
 """
+import bisect
 import datetime
 import hashlib
 import json
@@ -47,6 +52,13 @@ LABEL_FILE = pathlib.Path(
     )
 )
 LABEL_TIMELINE_FILE = pathlib.Path(str(LABEL_FILE).removesuffix(".json") + "-timeline.jsonl")
+# The timeline is append-only and grows without bound, so it is read backwards
+# only as far as the events being labelled can reach. The span bound is the setup
+# helper's --ttl-minutes ceiling; the slack absorbs out-of-order appends.
+_TIMELINE_BLOCK_BYTES = 64 * 1024
+_TIMELINE_REACH = datetime.timedelta(minutes=240) + datetime.timedelta(hours=1)
+# Unread transcript bytes the hook processes while the runner is still waiting.
+_INLINE_SCAN_BYTES_DEFAULT = 16 * 1024 * 1024
 DIAGNOSTICS_DIR = pathlib.Path(
     os.environ.get(
         "SPILL_TOKEN_USAGE_DIAGNOSTICS_DIR",
@@ -90,6 +102,9 @@ _MODEL_ID = re.compile(r'^[A-Za-z0-9_.:-]{2,80}$')
 _SAFE_SLUG = re.compile(r'^[a-z][a-z0-9_]{1,40}$')
 
 _USED_LABEL_FILE = False
+# A detached run outlives its turn, so the live label file may already belong to
+# the next one and must not be consumed.
+_DETACHED = False
 _SCAN_IMPORTED = "imported"
 _SCAN_SKIPPED = "skipped"
 _SCAN_UNSUPPORTED = "unsupported"
@@ -193,56 +208,95 @@ def _parse_token_usage_datetime(value: str):
         return None
 
 
-def _load_label_timeline() -> list[dict]:
-    entries = []
+def _label_timeline_entry(line: bytes):
     try:
-        with LABEL_TIMELINE_FILE.open(encoding="utf-8") as timeline:
-            for line in timeline:
-                try:
-                    data = json.loads(line)
-                except (ValueError, TypeError):
-                    continue
-                if not isinstance(data, dict) or data.get("ai_tool", "") not in ("", "unknown", "claude"):
-                    continue
-                task_type = data.get("task_type", "")
-                stage = data.get("stage", "")
-                task_type = task_type if isinstance(task_type, str) and _SAFE_SLUG.match(task_type) else ""
-                stage = stage if isinstance(stage, str) and _SAFE_SLUG.match(stage) else ""
-                if not task_type and not stage:
-                    continue
-                updated_at = _parse_token_usage_datetime(data.get("updated_at", ""))
-                expires_at = _parse_token_usage_datetime(data.get("expires_at", ""))
-                if updated_at is None or expires_at is None or updated_at.tzinfo is None or expires_at.tzinfo is None:
-                    continue
-                project_id = data.get("project_id", "")
-                entries.append({
-                    "task_type": task_type,
-                    "stage": stage,
-                    "project_id": project_id if isinstance(project_id, str) and _OPAQUE_ID.match(project_id) else "",
-                    "updated_at": updated_at,
-                    "expires_at": expires_at,
-                })
-    except (OSError, UnicodeError):
-        return []
-    # Stable ordering preserves the first active row when update times tie.
-    entries.sort(key=lambda entry: entry["updated_at"], reverse=True)
-    return entries
+        data = json.loads(line.decode("utf-8"))
+    except (ValueError, UnicodeError):
+        return None
+    if not isinstance(data, dict) or data.get("ai_tool", "") not in ("", "unknown", "claude"):
+        return None
+    task_type = data.get("task_type", "")
+    stage = data.get("stage", "")
+    task_type = task_type if isinstance(task_type, str) and _SAFE_SLUG.match(task_type) else ""
+    stage = stage if isinstance(stage, str) and _SAFE_SLUG.match(stage) else ""
+    if not task_type and not stage:
+        return None
+    updated_at = _parse_token_usage_datetime(data.get("updated_at", ""))
+    expires_at = _parse_token_usage_datetime(data.get("expires_at", ""))
+    if updated_at is None or expires_at is None or updated_at.tzinfo is None or expires_at.tzinfo is None:
+        return None
+    project_id = data.get("project_id", "")
+    return {
+        "task_type": task_type,
+        "stage": stage,
+        "project_id": project_id if isinstance(project_id, str) and _OPAQUE_ID.match(project_id) else "",
+        "updated_at": updated_at,
+        "expires_at": expires_at,
+    }
 
 
 class _LabelTimeline:
     """Lazy safe-label snapshot, shared only within one hook/import invocation."""
 
     def __init__(self):
-        self.entries = None
+        self.rows = []  # ((updated_at, -file_offset), entry), ascending
+        self.keys = []
+        self.longest = datetime.timedelta(0)
+        self.unread_end = None  # bytes before this offset are still unread
+        self.partial_line = b""
+        self.reached = None  # newest update in the oldest block read so far
+
+    def _read_back_to(self, cutoff) -> None:
+        if self.unread_end == 0 or (self.reached is not None and self.reached < cutoff):
+            return
+        added = []
+        try:
+            with LABEL_TIMELINE_FILE.open("rb") as timeline:
+                if self.unread_end is None:
+                    self.unread_end = timeline.seek(0, os.SEEK_END)
+                while self.unread_end > 0:
+                    start = max(0, self.unread_end - _TIMELINE_BLOCK_BYTES)
+                    timeline.seek(start)
+                    block = timeline.read(self.unread_end - start) + self.partial_line
+                    self.unread_end = start
+                    self.partial_line = b""
+                    offset = start
+                    lines = block.split(b"\n")
+                    if start > 0:
+                        # The first line may begin in the previous block.
+                        self.partial_line = lines.pop(0)
+                        offset += len(self.partial_line) + 1
+                    newest = None
+                    for line in lines:
+                        entry = _label_timeline_entry(line) if line else None
+                        if entry is not None:
+                            # Earlier file rows win when update times tie.
+                            added.append(((entry["updated_at"], -offset), entry))
+                            newest = max(newest or entry["updated_at"], entry["updated_at"])
+                            self.longest = max(self.longest, entry["expires_at"] - entry["updated_at"])
+                        offset += len(line) + 1
+                    if newest is not None:
+                        self.reached = newest
+                        if newest < cutoff:
+                            break
+        except OSError:
+            self.unread_end = 0
+        if added:
+            self.rows = sorted(self.rows + added, key=lambda row: row[0])
+            self.keys = [row[0][0] for row in self.rows]
 
     def for_timestamp(self, timestamp: str) -> dict:
         event_time = _parse_token_usage_datetime(timestamp)
         if event_time is None or event_time.tzinfo is None:
             return {}
-        if self.entries is None:
-            self.entries = _load_label_timeline()
-        for entry in self.entries:
-            if entry["updated_at"] <= event_time <= entry["expires_at"]:
+        self._read_back_to(event_time - _TIMELINE_REACH)
+        index = bisect.bisect_right(self.keys, event_time)
+        while index:
+            index -= 1
+            entry = self.rows[index][1]
+            if event_time - entry["updated_at"] > self.longest:
+                break
+            if event_time <= entry["expires_at"]:
                 return {key: entry[key] for key in ("task_type", "stage", "project_id")}
         return {}
 
@@ -582,7 +636,8 @@ def _save_session_state(
     try:
         _ensure_private_dir(SESSION_STATE_DIR)
         state_path = SESSION_STATE_DIR / f"{run_id}.json"
-        tmp_path = SESSION_STATE_DIR / f".{run_id}.tmp"
+        # Per process: overlapping runs must not truncate each other's write.
+        tmp_path = SESSION_STATE_DIR / f".{run_id}.{os.getpid()}.tmp"
         tmp_path.write_text(json.dumps({
             "fresh": max(0, fresh),
             "output": max(0, output),
@@ -601,7 +656,7 @@ def _request_id_for_turn(turn: dict) -> str:
 
 
 def _consume_label_file() -> None:
-    if not _USED_LABEL_FILE:
+    if _DETACHED or not _USED_LABEL_FILE:
         return
     try:
         LABEL_FILE.unlink()
@@ -863,7 +918,76 @@ def main() -> None:
         _write_diagnostic_file(MISMATCH_DIAGNOSTIC_FILE_NAME, "runtime_payload_mismatch", "non_object_payload")
         return
 
+    if _exceeds_inline_budget(payload) and not _detach_from_hook_runner():
+        return
     _run_for_payload(payload)
+
+
+def _subagent_directories(transcript: pathlib.Path) -> list[pathlib.Path]:
+    directories = {}
+    for directory in (transcript.with_suffix("") / "subagents", transcript.parent / "subagents"):
+        if directory.is_dir():
+            directories.setdefault(directory.resolve(), directory)
+    return list(directories.values())
+
+
+def _exceeds_inline_budget(payload: dict) -> bool:
+    """Whether the unread main and subagent bytes are too many to keep the runner waiting."""
+    transcript_path = payload.get("transcript_path", "")
+    if not isinstance(transcript_path, str) or not transcript_path:
+        return False
+    try:
+        remaining = int(os.environ.get("SPILL_TOKEN_USAGE_INLINE_SCAN_BYTES", _INLINE_SCAN_BYTES_DEFAULT))
+        main_transcript = pathlib.Path(transcript_path)
+        sources = [(main_transcript, payload.get("session_id", ""))]
+        for directory in _subagent_directories(main_transcript):
+            sources.extend((path, path.stem) for path in directory.rglob("*.jsonl"))
+        for path, run_id in sources:
+            size = path.stat().st_size
+            offset = _load_session_state(run_id)[2] if _OPAQUE_ID.match(run_id) else 0
+            remaining -= size - offset if offset <= size else size
+            if remaining < 0:
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def _detach_from_hook_runner() -> bool:
+    """Fork a child that survives the runner. True in the process that must do the work.
+
+    The parent returns only after the child has left the hook's process group, so
+    a runner that signals the group as soon as the hook exits cannot reach it.
+    The child releases the runner's pipes, which the runner otherwise waits on.
+    A killed child has saved no checkpoint past unqueued events; the next run
+    re-reads and re-emits the same span ids.
+    """
+    global _DETACHED
+    if not hasattr(os, "fork"):
+        return True
+    try:
+        ready_read, ready_write = os.pipe()
+        child = os.fork()
+    except OSError:
+        return True
+    if child:
+        os.close(ready_write)
+        released = os.read(ready_read, 1)
+        os.close(ready_read)
+        # No byte means the child died first, so this process still has the work.
+        return not released
+    try:
+        os.close(ready_read)
+        os.setsid()
+        devnull = os.open(os.devnull, os.O_RDWR)
+        for descriptor in (0, 1, 2):
+            os.dup2(devnull, descriptor)
+        os.write(ready_write, b"1")
+        os.closerange(3, 256)
+    except OSError:
+        os._exit(1)
+    _DETACHED = True
+    return True
 
 
 def _run_history_payload(payload: dict, enqueue_event=_enqueue_event, flush_events=None, label_timeline=None) -> dict:
@@ -1112,13 +1236,8 @@ def _scan_session_subagents(transcript_path: str, label_timeline=None) -> None:
     try:
         if not transcript.is_file():
             return
-        directories = (transcript.with_suffix("") / "subagents", transcript.parent / "subagents")
-        seen = set()
-        for directory in directories:
-            resolved = directory.resolve()
-            if resolved not in seen and directory.is_dir():
-                seen.add(resolved)
-                scan_main(str(directory), since_hours=None, label_timeline=label_timeline)
+        for directory in _subagent_directories(transcript):
+            scan_main(str(directory), since_hours=None, label_timeline=label_timeline)
     except Exception:
         pass
     finally:

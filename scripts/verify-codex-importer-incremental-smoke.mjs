@@ -216,6 +216,46 @@ async function testCheckpointNeverPassesUnqueuedRecords() {
   });
 }
 
+// Labels are found from the end of the timeline; every imported timestamp must
+// still get the newest active window, however many read blocks away it is.
+async function testLabelsAcrossTimelineBlocks() {
+  await withWorkspace("labels", async (workspace) => {
+    const now = Date.now();
+    const at = (minutesAgo) => new Date(now - minutesAgo * 60000);
+    const label = (taskType, from, to) => JSON.stringify({
+      ai_tool: "codex",
+      task_type: taskType,
+      stage: "verify",
+      project_id: "project_global",
+      updated_at: at(from).toISOString(),
+      expires_at: at(to).toISOString(),
+    });
+    // Far outside the lookback, then enough recent filler to span many blocks.
+    const rows = Array.from({ length: 500 }, () => label("old_history", 5000, 4970));
+    rows.push(label("long_window", 600, 360), label("tied_first", 500, 470), label("tied_second", 500, 470));
+    for (let index = 0; index < 2000; index += 1) rows.push(label("filler", 300, 290));
+    rows.push(label("recent_task", 20, -10));
+    await writeFile(workspace.labelPath.replace(/\.json$/, "-timeline.jsonl"), `${rows.join("\n")}\n`, "utf8");
+
+    const times = [at(550), at(490), at(420), at(295), at(200), at(1)];
+    await workspace.writeSession([
+      metaLine("incrementalSession08", at(550)),
+      ...times.map((time, index) => usageLine(time, {
+        input: 100 + index, output: 10, totalInput: 1000 * (index + 1), totalOutput: 10 * (index + 1),
+      })),
+    ]);
+
+    await workspace.importOnce();
+    const events = (await workspace.importedEvents())
+      .sort((left, right) => left.created_at.localeCompare(right.created_at));
+    equal(
+      events.map((event) => event.task_type).join(","),
+      "long_window,tied_first,long_window,filler,uncategorized,recent_task",
+      "each timestamp gets the newest active label, ties keeping the earlier row",
+    );
+  });
+}
+
 const tests = [
   ["second run reads only appended bytes", testSecondRunReadsOnlyAppendedBytes],
   ["incomplete trailing record waits for its newline", testIncompleteTrailingRecord],
@@ -223,6 +263,7 @@ const tests = [
   ["legacy state migrates to the new schema", testLegacyStateMigrates],
   ["session files keep independent checkpoints", testIndependentPerFileOffsets],
   ["checkpoint never passes unqueued records", testCheckpointNeverPassesUnqueuedRecords],
+  ["labels resolve across timeline read blocks", testLabelsAcrossTimelineBlocks],
 ];
 
 await runSuite(tests);

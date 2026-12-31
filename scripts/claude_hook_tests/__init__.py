@@ -2,6 +2,7 @@
 
 import unittest
 
+from .detach_tests import DetachedRunTests
 from .fixtures import ADAPTERS
 from .label_tests import LabelTimelineTests
 from .subagent_tests import SubagentTests
@@ -10,7 +11,7 @@ from .transcript_tests import QueueEmissionTests, TranscriptIdentityTests, Trans
 
 TEST_CASES = (
     TranscriptTailTests, TranscriptIdentityTests, QueueEmissionTests,
-    SubagentTests, LabelTimelineTests,
+    SubagentTests, LabelTimelineTests, DetachedRunTests,
 )
 
 

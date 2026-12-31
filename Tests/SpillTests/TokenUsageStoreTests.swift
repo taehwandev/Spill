@@ -7011,8 +7011,8 @@ final class TokenUsageStoreTests: XCTestCase {
         XCTAssertTrue(publicHelper.contains("seedCodexImportOffsets"))
         XCTAssertTrue(bundledHelper.contains("seedCodexImportOffsets"))
         XCTAssertTrue(codexImporter.contains("shouldAdvanceCursor(cursor, nextCursor)"))
-        XCTAssertTrue(codexImporter.contains("timestamp < entry.updatedAt"))
-        XCTAssertTrue(codexImporter.contains("timestamp > entry.expiresAt"))
+        XCTAssertTrue(codexImporter.contains("entries[middle].updatedAt <= timestamp"))
+        XCTAssertTrue(codexImporter.contains("timestamp > label.expiresAt"))
         XCTAssertTrue(codexImporter.contains("usedRuntimeLabel"))
         XCTAssertTrue(codexImporter.contains("taskType: taskTypeOverride ?? eventLabel.taskType ?? fallbackLabel.taskType"))
 

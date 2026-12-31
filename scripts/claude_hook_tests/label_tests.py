@@ -95,3 +95,41 @@ class LabelTimelineTests(HookRegressionCase):
             self.f.live()
         self.assertEqual(counts["timeline_reads"], 1)
         self.assertEqual(self.f.events[-1][0]["task_type"], "code_review")
+
+    def reference(self, rows, timestamp):
+        active = [
+            (position, row) for position, row in enumerate(rows)
+            if row["updated_at"] <= timestamp <= row["expires_at"]
+        ]
+        if not active:
+            return None
+        newest = max(row["updated_at"] for _, row in active)
+        return next(row["task_type"] for _, row in active if row["updated_at"] == newest)
+
+    def test_backwards_block_reads_match_a_full_scan(self):
+        rows = []
+        for index in range(600):
+            hour, minute = divmod(index, 60)
+            updated = f"2026-01-01T{hour:02d}:{minute - (1 if index % 50 == 49 else 0):02d}:00Z"
+            expires = f"2026-01-01T{min(hour + 1, 23):02d}:{minute:02d}:00Z"
+            rows.append(label(updated, expires, task=f"task_{index:04d}"))
+            if index % 100 == 7:
+                rows.append(label(updated, expires, task=f"tied_{index:04d}"))
+        self.f.timeline(rows)
+        # Newest first, then progressively older, so one snapshot keeps reading back.
+        queries = [f"2026-01-01T{hour:02d}:{minute:02d}:30Z" for hour in range(10, -1, -1) for minute in (59, 49, 7, 0)]
+        for block_bytes in (31, 200, 4096, 1 << 20):
+            self.f.hook._TIMELINE_BLOCK_BYTES = block_bytes
+            timeline = self.f.hook._LabelTimeline()
+            for timestamp in queries:
+                with self.subTest(block_bytes=block_bytes, timestamp=timestamp):
+                    self.assertEqual(timeline.for_timestamp(timestamp).get("task_type"), self.reference(rows, timestamp))
+
+    def test_recent_lookup_does_not_read_old_history(self):
+        old = [label("2025-01-01T00:00:00Z", "2025-01-01T00:30:00Z") for _ in range(2000)]
+        self.f.timeline(old + [label(at(20), at(30), task="testing")] )
+        self.f.hook._TIMELINE_BLOCK_BYTES = 1024
+        timeline = self.f.hook._LabelTimeline()
+        self.assertEqual(timeline.for_timestamp(TIMESTAMP)["task_type"], "testing")
+        self.assertGreater(timeline.unread_end, 0)
+        self.assertLess(len(timeline.rows), 20)

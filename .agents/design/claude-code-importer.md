@@ -34,6 +34,25 @@ top-level `requestId` (e.g. `req_011Cbjmdtxv8Zv1jDj8kuQAq`).
 
 Claude Code deletes old session files. Do not assume files persist indefinitely.
 
+## Python Stop hook latency contract
+
+The runner waits for the hook (5 s timeout), so the hook must not do work that
+grows with history:
+
+- The label timeline is append-only and unbounded. Both the Claude hook and the
+  Codex importer read it backwards from the end, only as far as the events being
+  labelled reach (240-minute `--ttl-minutes` ceiling plus 1 h slack). Raising that
+  ceiling requires raising the reach in both adapters.
+- More than 16 MiB of unread main and subagent transcript bytes is handed to a
+  forked child in a new session. The parent returns after the child has left the
+  hook's process group. The child keeps the same span_id, cursor and
+  queue-before-checkpoint rules, and never consumes the live label file.
+- Overlapping runs take no lock: they emit identical span_ids and the store
+  deduplicates them.
+
+This importer's discovery regex skips `subagents/agent-*.jsonl`, so subagent
+usage is recorded only by the Python hook.
+
 ## span_id — must match Python Stop hook exactly
 
 The Python Stop hook (`adapters/claude-code/spill-hook.py`) generates span_ids
