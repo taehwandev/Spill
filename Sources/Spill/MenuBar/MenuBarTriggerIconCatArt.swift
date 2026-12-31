@@ -1,37 +1,48 @@
 import AppKit
 
-/// The four cats for the menu bar trigger, drawn as monochrome template glyphs
-/// so AppKit tints them like the SF Symbols beside them. Each cat is drawn for
-/// a `phase` of one motion loop; `TriggerIconMotion` picks the short stretches
-/// of that loop the menu bar actually plays.
+/// The four cats for the menu bar trigger, drawn as monochrome template glyphs so AppKit tints
+/// them like the SF Symbols beside them.
+///
+/// `phase` is the progress through one short motion, from 0 to 1. Both ends are the resting
+/// pose; `TriggerIconMotion` plays the frames in between.
 @MainActor
 enum MenuBarTriggerIconCatArt {
-    static func draw(_ style: MenuBarTriggerIconStyle, on canvas: CharacterCanvas, phase: CGFloat) {
+    static func draw(_ style: MenuBarTriggerIconStyle, on canvas: CatCanvas, phase: CGFloat) {
+        let motion = Motion(phase: phase)
         switch style {
-        case .catLine:
-            drawLineCat(on: canvas, phase: phase)
-        case .catSleeping:
-            drawSleepingCat(on: canvas, phase: phase)
-        case .catPeeking:
-            drawPeekingCat(on: canvas, phase: wrapPhase(phase))
-        case .catWalking:
-            drawTrottingCat(on: canvas, phase: wrapPhase(phase))
+        case .catLoaf:
+            drawLoaf(on: canvas, motion: motion)
+        case .catBackview:
+            drawBackview(on: canvas, motion: motion)
+        case .catStretch:
+            drawStretch(on: canvas, motion: motion)
+        case .catPawWash:
+            drawPawWash(on: canvas, motion: motion)
         }
     }
 
-    static func wrapPhase(_ phase: CGFloat) -> CGFloat {
-        let remainder = phase.truncatingRemainder(dividingBy: 1)
-        return remainder < 0 ? remainder + 1 : remainder
+    /// The curves every cat moves along.
+    struct Motion {
+        /// Rises from 0 to 1 and back.
+        let envelope: CGFloat
+        /// One full swing to each side.
+        let swing: CGFloat
+        /// Two swings to each side.
+        let doubleSwing: CGFloat
+
+        init(phase: CGFloat) {
+            guard phase > 0, phase < 1 else {
+                (envelope, swing, doubleSwing) = (0, 0, 0)
+                return
+            }
+            let rise = sin(.pi * phase)
+            envelope = rise * rise
+            swing = sin(2 * .pi * phase) * envelope
+            doubleSwing = sin(4 * .pi * phase) * envelope
+        }
     }
 
-    /// Rotates in the y-down unit space the cats are described in, so a
-    /// positive angle turns clockwise on screen.
-    static func rotate(_ point: CGPoint, around center: CGPoint, by angle: CGFloat) -> CGPoint {
-        let dx = point.x - center.x
-        let dy = point.y - center.y
-        return CGPoint(
-            x: center.x + dx * cos(angle) - dy * sin(angle),
-            y: center.y + dx * sin(angle) + dy * cos(angle)
-        )
+    static func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+        CGPoint(x: x, y: y)
     }
 }

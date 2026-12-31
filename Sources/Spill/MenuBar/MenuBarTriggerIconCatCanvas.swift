@@ -1,54 +1,81 @@
 import AppKit
 
-/// Drawing helpers for the menu bar cats. Cats are described in
-/// a unit square with y pointing down (like the droplet outline data); this
-/// maps that space onto the AppKit image, whose y points up, and scales line
-/// widths with the icon so a cat reads the same at every size.
+/// Drawing helpers for the menu bar cats. A cat is described in units of the icon height with
+/// y pointing down, on a 23:18 canvas, so x runs to about 1.28. This maps that space onto the
+/// AppKit context, whose y points up.
 ///
-/// The cats are template glyphs: only alpha matters, so everything is drawn
-/// in black and AppKit tints it to the menu bar (white on dark, black on
-/// light), exactly like the SF Symbols beside it.
+/// The cats are template glyphs: only alpha matters, so the silhouette is drawn in black, the
+/// face is cut out of it, and AppKit tints the result to the menu bar.
 @MainActor
-struct CharacterCanvas {
-    let size: CGFloat
+struct CatCanvas {
+    /// One cubic segment: two control points and the end point.
+    typealias Segment = (CGPoint, CGPoint, CGPoint)
+
+    let height: CGFloat
+    /// True when one point is one pixel. Thin cuts would blur there, so they are redrawn to
+    /// the pixel grid or widened.
+    let isPixelFitted: Bool
 
     func point(_ unit: CGPoint) -> NSPoint {
-        NSPoint(x: unit.x * size, y: (1 - unit.y) * size)
+        NSPoint(x: unit.x * height, y: (1 - unit.y) * height)
     }
 
-    /// An ellipse wound clockwise on screen, the same way every time,
-    /// so overlapping parts merge under the non-zero rule instead of
-    /// cancelling into holes.
-    func oval(center: CGPoint, rx: CGFloat, ry: CGFloat) -> NSBezierPath {
-        let k: CGFloat = 0.55228475
-        let p = { (dx: CGFloat, dy: CGFloat) -> NSPoint in
-            self.point(CGPoint(x: center.x + dx, y: center.y + dy))
-        }
+    private func path(_ start: CGPoint, _ segments: [Segment]) -> NSBezierPath {
         let path = NSBezierPath()
-        path.move(to: p(0, -ry))
-        path.curve(to: p(rx, 0), controlPoint1: p(k * rx, -ry), controlPoint2: p(rx, -k * ry))
-        path.curve(to: p(0, ry), controlPoint1: p(rx, k * ry), controlPoint2: p(k * rx, ry))
-        path.curve(to: p(-rx, 0), controlPoint1: p(-k * rx, ry), controlPoint2: p(-rx, k * ry))
-        path.curve(to: p(0, -ry), controlPoint1: p(-rx, -k * ry), controlPoint2: p(-k * rx, -ry))
-        path.close()
+        path.move(to: point(start))
+        for (control1, control2, end) in segments {
+            path.curve(to: point(end), controlPoint1: point(control1), controlPoint2: point(control2))
+        }
         return path
     }
 
-    /// Fills every part as one solid shape.
-    func fillSilhouette(_ parts: [NSBezierPath]) {
-        let silhouette = NSBezierPath()
-        parts.forEach { silhouette.append($0) }
-        silhouette.windingRule = .nonZero
+    func fill(_ start: CGPoint, _ segments: [Segment]) {
+        let silhouette = path(start, segments)
+        silhouette.close()
         NSColor.black.setFill()
         silhouette.fill()
     }
 
-    /// A round-capped line in glyph color.
-    func strokeLimb(_ path: NSBezierPath, width: CGFloat) {
+    /// Cuts a round-capped line out of what is already drawn.
+    func cut(_ start: CGPoint, _ segments: [Segment], width: CGFloat) {
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current?.compositingOperation = .clear
+        let line = path(start, segments)
+        line.lineWidth = isPixelFitted ? max(width * height, 1.15) : width * height
+        line.lineCapStyle = .round
+        line.lineJoinStyle = .round
         NSColor.black.setStroke()
-        path.lineWidth = width * size
-        path.lineCapStyle = .round
-        path.lineJoinStyle = .round
-        path.stroke()
+        line.stroke()
+    }
+
+    /// One eye, three quarters of the way to its control points at its middle. `bend` is the
+    /// control points' offset below the ends: positive is a closed ᴗ, negative a happy ^.
+    ///
+    /// Pixel fitted, the eye is three whole pixels: ᴗ, ^, or a flat line in between.
+    func eye(from left: CGFloat, to right: CGFloat, y: CGFloat, bend: CGFloat, width: CGFloat) {
+        guard isPixelFitted else {
+            let inset = (right - left) * 3 / 11
+            cut(
+                CGPoint(x: left, y: y),
+                [(
+                    CGPoint(x: left + inset, y: y + bend),
+                    CGPoint(x: right - inset, y: y + bend),
+                    CGPoint(x: right, y: y)
+                )],
+                width: width
+            )
+            return
+        }
+
+        let column = ((left + right) / 2 * height - 1.5).rounded()
+        let depth = bend * 0.75 * height
+        let direction: CGFloat = abs(depth) < 0.3 ? 0 : (depth > 0 ? 1 : -1)
+        // The row the two ends sit on, counted from the top.
+        let row = (y * height + depth / 2 - direction / 2).rounded(.down)
+        for (offset, drop) in [(0, 0), (1, direction), (2, 0)] as [(CGFloat, CGFloat)] {
+            NSRect(x: column + offset, y: height - row - drop - 1, width: 1, height: 1)
+                .fill(using: .clear)
+        }
     }
 }

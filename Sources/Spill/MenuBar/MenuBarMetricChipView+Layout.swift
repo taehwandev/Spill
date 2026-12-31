@@ -89,7 +89,7 @@ extension MenuBarMetricChipView {
             NSLayoutConstraint.activate([
                 iconView.centerXAnchor.constraint(equalTo: centerXAnchor),
                 iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-                iconView.widthAnchor.constraint(equalToConstant: iconSize),
+                iconView.widthAnchor.constraint(equalToConstant: iconWidth),
                 iconView.heightAnchor.constraint(equalToConstant: iconSize)
             ])
             return
@@ -144,7 +144,12 @@ extension MenuBarMetricChipView {
         if segment.isValueOnly {
             return 8.5
         }
-        return segment.kind == .trigger ? 18 : 13
+        return segment.kind == .trigger ? MenuBarTriggerIconRenderer.menuBarSize.height : 13
+    }
+
+    /// The cats are wider than they are tall; symbols keep a square slot.
+    var iconWidth: CGFloat {
+        hasCustomTriggerIcon ? MenuBarTriggerIconRenderer.menuBarSize.width : iconSize
     }
 
     var symbolPointSize: CGFloat {

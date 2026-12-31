@@ -8,8 +8,8 @@ final class MenuBarStatusContentView: NSView {
     private static let metricChipHeight: CGFloat = 17
     private static let triggerChipHeight: CGFloat = 20
     private static let iconOnlyChipWidth: CGFloat = 20
-    private static let triggerChipWidth: CGFloat = 24
-    private static let mainWithCaffeineChipWidth: CGFloat = 42
+    private static let triggerChipWidth: CGFloat = 27
+    private static let mainWithCaffeineChipWidth: CGFloat = 46
     private static let compactStackChipMinWidth: CGFloat = 32
     private static let compactStackHorizontalPadding: CGFloat = 12
     fileprivate static let compactStackIconSize: CGFloat = 7
@@ -605,8 +605,7 @@ extension MenuBarMainTriggerChipView {
         if case let .trigger(style) = trigger.visualStyle,
            let image = MenuBarTriggerIconRenderer.image(
                style: style,
-               phase: TriggerIconAnimator.shared.phase,
-               size: 18
+               phase: TriggerIconAnimator.shared.phase
            )
         {
             if triggerIconView.image !== image {
@@ -661,27 +660,29 @@ extension MenuBarMainTriggerChipView {
         badgeLabel.setContentHuggingPriority(.required, for: .horizontal)
     }
 
+    /// Both layouts put the cat on whole points, which keeps its 1x bitmap sharp.
     private func installSubviews() {
+        let cat = MenuBarTriggerIconRenderer.menuBarSize
         addSubview(triggerIconView)
 
         if caffeine == nil {
             NSLayoutConstraint.activate([
                 triggerIconView.centerXAnchor.constraint(equalTo: centerXAnchor),
                 triggerIconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-                triggerIconView.widthAnchor.constraint(equalToConstant: 18),
-                triggerIconView.heightAnchor.constraint(equalToConstant: 18)
+                triggerIconView.widthAnchor.constraint(equalToConstant: cat.width),
+                triggerIconView.heightAnchor.constraint(equalToConstant: cat.height)
             ])
             return
         }
 
         addSubview(caffeineIconView)
         NSLayoutConstraint.activate([
-            triggerIconView.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 15),
+            triggerIconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 3),
             triggerIconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            triggerIconView.widthAnchor.constraint(equalToConstant: 18),
-            triggerIconView.heightAnchor.constraint(equalToConstant: 18),
+            triggerIconView.widthAnchor.constraint(equalToConstant: cat.width),
+            triggerIconView.heightAnchor.constraint(equalToConstant: cat.height),
 
-            caffeineIconView.centerXAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            caffeineIconView.centerXAnchor.constraint(equalTo: trailingAnchor, constant: -11),
             caffeineIconView.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 0.5),
             caffeineIconView.widthAnchor.constraint(equalToConstant: 16),
             caffeineIconView.heightAnchor.constraint(equalToConstant: 16)

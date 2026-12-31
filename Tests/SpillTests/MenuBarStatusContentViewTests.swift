@@ -766,7 +766,7 @@ final class MenuBarStatusContentViewTests: XCTestCase {
                 symbolName: style.symbolName,
                 visualStyle: .trigger(style)
             )
-            XCTAssertEqual(MenuBarStatusContentView.preferredWidth(for: [trigger]), 24, "\(style)")
+            XCTAssertEqual(MenuBarStatusContentView.preferredWidth(for: [trigger]), 27, "\(style)")
 
             let inlineView = makeLaidOutView(segments: [caffeine, trigger, cpu])
             XCTAssertEqual(inlineView.segmentKind(atContentPoint: NSPoint(x: 6, y: 11)), .caffeine)
@@ -781,16 +781,50 @@ final class MenuBarStatusContentViewTests: XCTestCase {
                 segments: [caffeine.badgeMenuBarSegment(), trigger],
                 groupsMainCaffeine: true
             )
-            XCTAssertEqual(groupedView.frame.width, 42, "\(style)")
+            XCTAssertEqual(groupedView.frame.width, 46, "\(style)")
             XCTAssertEqual(groupedView.segmentKind(atContentPoint: NSPoint(x: 10, y: 11)), .trigger)
-            XCTAssertEqual(groupedView.segmentKind(atContentPoint: NSPoint(x: 34, y: 11)), .caffeine)
+            XCTAssertEqual(groupedView.segmentKind(atContentPoint: NSPoint(x: 36, y: 11)), .caffeine)
 
             for view in [inlineView, groupedView] {
                 let icons = imageViews(in: view).filter {
-                    $0.image === MenuBarTriggerIconRenderer.image(style: style, size: 18)
+                    $0.image === MenuBarTriggerIconRenderer.image(style: style)
                 }
                 XCTAssertEqual(icons.count, 1, "\(style) draws its cat")
                 XCTAssertEqual(icons.first?.contentTintColor, .labelColor, "\(style) takes the system menu bar color")
+                XCTAssertEqual(icons.first?.frame.size, NSSize(width: 23, height: 18), "\(style) is not scaled down")
+            }
+        }
+    }
+
+    /// Every layout preference keeps the cat at full size, unclipped, on whole points.
+    func testEveryLayoutShowsTheWholeCatOnWholePoints() {
+        let caffeine = makeCaffeineSegment(value: "15m", active: true)
+        let cpu = makeStatusSegment(kind: .cpu, value: "24.0%")
+
+        for style in MenuBarTriggerIconStyle.allCases {
+            let trigger = MenuBarStatusSegment(
+                kind: .trigger, title: "Spill", shortTitle: "Spill", value: "", displayText: "",
+                usageRatio: 0, state: .normal, symbolName: style.symbolName, visualStyle: .trigger(style)
+            )
+            let views = [
+                makeLaidOutView(segments: [caffeine, trigger, cpu]),
+                makeLaidOutView(segments: [trigger, cpu.valueOnlyMenuBarSegment()]),
+                makeLaidOutView(segments: [caffeine.badgeMenuBarSegment(), trigger], groupsMainCaffeine: true),
+                makeLaidOutView(segments: [trigger], groupsMainCaffeine: true),
+                makeLaidOutView(segments: [caffeine, trigger, cpu], layoutStyle: .stacked),
+            ]
+            for (index, view) in views.enumerated() {
+                guard let icon = imageViews(in: view).first(where: {
+                    $0.image === MenuBarTriggerIconRenderer.image(style: style)
+                }) else {
+                    XCTFail("\(style) layout \(index) lost its cat")
+                    continue
+                }
+                let frame = icon.convert(icon.bounds, to: view)
+                XCTAssertEqual(frame.size, NSSize(width: 23, height: 18), "\(style) layout \(index)")
+                XCTAssertEqual(frame.minX, frame.minX.rounded(), "\(style) layout \(index)")
+                XCTAssertEqual(frame.minY, 2, "\(style) layout \(index) is vertically centered")
+                XCTAssertTrue(view.bounds.contains(frame), "\(style) layout \(index)")
             }
         }
     }

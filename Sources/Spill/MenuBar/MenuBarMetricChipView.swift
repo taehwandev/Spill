@@ -41,8 +41,7 @@ final class MenuBarMetricChipView: NSView {
         if case let .trigger(style) = segment.visualStyle,
            let image = MenuBarTriggerIconRenderer.image(
                style: style,
-               phase: TriggerIconAnimator.shared.phase,
-               size: iconSize
+               phase: TriggerIconAnimator.shared.phase
            )
         {
             if iconView.image !== image {

@@ -23,7 +23,7 @@ final class SpillSettingsTests: XCTestCase {
         XCTAssertEqual(settings.menuBarStatusHighlightThreshold, .seventy)
         XCTAssertEqual(settings.menuBarStatusFontSize, 13.5)
         XCTAssertFalse(settings.menuBarStatusTextBold)
-        XCTAssertEqual(settings.menuBarTriggerIconStyle, .catLine)
+        XCTAssertEqual(settings.menuBarTriggerIconStyle, .catLoaf)
         XCTAssertEqual(settings.sleepGuardDefaultDuration, .fifteenMinutes)
         XCTAssertFalse(settings.sleepGuardAllowsIndefinite)
         XCTAssertFalse(settings.sleepGuardShowsRemainingInMenuBar)
@@ -326,7 +326,7 @@ final class SpillSettingsTests: XCTestCase {
         XCTAssertEqual(settings.visiblePanelStatusModules, [.cpu, .storage, .gpu])
         XCTAssertEqual(settings.statusModulesRequiredForRefresh, [.cpu, .storage, .network, .gpu])
 
-        settings.menuBarTriggerIconStyle = .catSleeping
+        settings.menuBarTriggerIconStyle = .catStretch
 
         XCTAssertEqual(settings.statusModulesRequiredForRefresh, [.cpu, .storage, .network, .gpu])
     }
@@ -426,7 +426,7 @@ final class SpillSettingsTests: XCTestCase {
         settings.menuBarStatusHighlightThreshold = .ninety
         settings.menuBarStatusFontSize = 14.5
         settings.menuBarStatusTextBold = true
-        settings.menuBarTriggerIconStyle = .catSleeping
+        settings.menuBarTriggerIconStyle = .catStretch
 
         XCTAssertEqual(
             defaults.dictionary(forKey: "menuBarMetricPresentationStyles") as? [String: String],
@@ -439,7 +439,7 @@ final class SpillSettingsTests: XCTestCase {
         XCTAssertEqual(defaults.integer(forKey: "menuBarStatusHighlightThreshold"), 90)
         XCTAssertEqual(defaults.double(forKey: "menuBarStatusFontSize"), 14.5)
         XCTAssertTrue(defaults.bool(forKey: "menuBarStatusTextBold"))
-        XCTAssertEqual(defaults.string(forKey: "menuBarTriggerIconStyle"), "cat_sleeping")
+        XCTAssertEqual(defaults.string(forKey: "menuBarTriggerIconStyle"), "cat_stretch")
 
         let reloadedSettings = SpillSettings(defaults: defaults)
         XCTAssertEqual(reloadedSettings.menuBarMetricPresentationMode(for: .cpu), .chart)
@@ -452,7 +452,7 @@ final class SpillSettingsTests: XCTestCase {
         XCTAssertEqual(reloadedSettings.menuBarStatusHighlightThreshold, .ninety)
         XCTAssertEqual(reloadedSettings.menuBarStatusFontSize, 14.5)
         XCTAssertTrue(reloadedSettings.menuBarStatusTextBold)
-        XCTAssertEqual(reloadedSettings.menuBarTriggerIconStyle, .catSleeping)
+        XCTAssertEqual(reloadedSettings.menuBarTriggerIconStyle, .catStretch)
     }
 
     func testAppLanguagePersistsAndNormalizesUnknownValues() {
@@ -585,7 +585,7 @@ final class SpillSettingsTests: XCTestCase {
         XCTAssertEqual(settings.menuBarStatusPrecision, .tenths)
         XCTAssertEqual(settings.menuBarStatusHighlightThreshold, .seventy)
         XCTAssertEqual(settings.menuBarStatusFontSize, 13.5)
-        XCTAssertEqual(settings.menuBarTriggerIconStyle, .catLine)
+        XCTAssertEqual(settings.menuBarTriggerIconStyle, .catLoaf)
     }
 
     func testLegacyGlobalPresentationStyleMigratesToEveryGraphMetric() {
@@ -626,11 +626,11 @@ final class SpillSettingsTests: XCTestCase {
     func testMenuBarTriggerOffersOnlyTheFourCats() {
         XCTAssertEqual(
             MenuBarTriggerIconStyle.allCases.map(\.rawValue),
-            ["cat_line", "cat_sleeping", "cat_peeking", "cat_walking"]
+            ["cat_loaf", "cat_backview", "cat_stretch", "cat_paw_wash"]
         )
         XCTAssertEqual(
             MenuBarTriggerIconStyle.allCases.map { $0.title(appLanguage: .korean) },
-            ["선 그림", "자는 고양이", "빼꼼 꾹꾹이", "총총 산책"]
+            ["식빵 모찌", "뒷모습 살랑", "엉덩이 기지개", "솜방망이 세수"]
         )
         for language: SpillAppLanguage in [.english, .korean, .japanese] {
             let titles = MenuBarTriggerIconStyle.allCases.map { $0.title(appLanguage: language) }
@@ -640,14 +640,30 @@ final class SpillSettingsTests: XCTestCase {
         }
     }
 
-    func testNewInstallDefaultsToTheLineCat() {
+    func testNewInstallDefaultsToTheMochiLoaf() {
         let defaults = makeDefaults()
 
-        XCTAssertEqual(SpillSettings(defaults: defaults).menuBarTriggerIconStyle, .catLine)
-        XCTAssertEqual(SpillSettings(defaults: defaults).menuBarTriggerIconStyle, .catLine)
+        XCTAssertEqual(SpillSettings(defaults: defaults).menuBarTriggerIconStyle, .catLoaf)
+        XCTAssertEqual(SpillSettings(defaults: defaults).menuBarTriggerIconStyle, .catLoaf)
     }
 
-    func testEarlierAndUnknownTriggerValuesAreRewrittenToTheLineCat() {
+    func testReplacedCatsMoveToTheirSuccessors() {
+        let successors: [(String, MenuBarTriggerIconStyle)] = [
+            ("cat_sleeping", .catLoaf), ("cat_walking", .catStretch),
+            ("cat_peeking", .catPawWash), ("cat_line", .catBackview),
+        ]
+
+        for (stored, successor) in successors {
+            let defaults = makeDefaults()
+            defaults.set(stored, forKey: "menuBarTriggerIconStyle")
+
+            XCTAssertEqual(SpillSettings(defaults: defaults).menuBarTriggerIconStyle, successor, stored)
+            XCTAssertEqual(defaults.string(forKey: "menuBarTriggerIconStyle"), successor.rawValue, stored)
+            XCTAssertEqual(SpillSettings(defaults: defaults).menuBarTriggerIconStyle, successor, stored)
+        }
+    }
+
+    func testEarlierAndUnknownTriggerValuesAreRewrittenToTheMochiLoaf() {
         let earlierValues: [Any] = [
             "spill", "drop_cat", "drop_bunny", "drop_fish",
             "kitten_cream", "kitten_cheese", "kitten_gray", "kitten_calico",
@@ -658,8 +674,8 @@ final class SpillSettingsTests: XCTestCase {
             let defaults = makeDefaults()
             defaults.set(value, forKey: "menuBarTriggerIconStyle")
 
-            XCTAssertEqual(SpillSettings(defaults: defaults).menuBarTriggerIconStyle, .catLine, "\(value)")
-            XCTAssertEqual(defaults.string(forKey: "menuBarTriggerIconStyle"), "cat_line", "\(value)")
+            XCTAssertEqual(SpillSettings(defaults: defaults).menuBarTriggerIconStyle, .catLoaf, "\(value)")
+            XCTAssertEqual(defaults.string(forKey: "menuBarTriggerIconStyle"), "cat_loaf", "\(value)")
         }
     }
 

@@ -115,10 +115,9 @@ struct MenuBarLivePreviewStrip: View {
     private var animatedTriggerIcon: some View {
         let style = settings.menuBarTriggerIconStyle
         if settings.useSpillAnimation && style.animates {
-            TimelineView(MenuBarTriggerPreviewSchedule(style: style, start: animationStartDate)) { context in
+            TimelineView(MenuBarTriggerPreviewSchedule(start: animationStartDate)) { context in
                 let elapsed = context.date.timeIntervalSince(animationStartDate)
                 let phase = MenuBarTriggerPreviewClock.phase(
-                    for: style,
                     elapsed: elapsed,
                     isAnimated: true
                 )
@@ -131,16 +130,12 @@ struct MenuBarLivePreviewStrip: View {
 
     private func triggerIconImage(style: MenuBarTriggerIconStyle, phase: CGFloat) -> some View {
         Group {
-            if let image = MenuBarTriggerIconRenderer.image(
-                style: style,
-                phase: phase,
-                size: 18
-            ) {
+            if let image = MenuBarTriggerIconRenderer.image(style: style, phase: phase) {
                 Image(nsImage: image)
                     .resizable()
                     .interpolation(.high)
                     .antialiased(true)
-                    .frame(width: 18, height: 18)
+                    .frame(width: image.size.width, height: image.size.height)
                     .foregroundStyle(Color.primary)
             } else {
                 Image(systemName: style.symbolName)

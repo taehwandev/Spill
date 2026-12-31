@@ -18,18 +18,18 @@ The quick-actions PRD owns that removal boundary and retained window controls.
 ## Requirements
 
 - A small fixed-width Spill icon appears in the menu bar as the primary Main
-  item. Users choose one of four monochrome cats: a line-drawn sitting cat
-  (default), a curled-up sleeping cat, a peeking cat that kneads with both paws,
-  and a strolling cat.
-  - Every cat is a square template image that takes the system label color in
-    light, dark, and pressed menu bar states, at the same width and click target.
-  - New installs and any saved value other than the four cats (the earlier
-    droplet, silhouette, and color kitten styles included) resolve to the line
-    cat, and the stored value is rewritten.
-  - A cat moves briefly and then rests for a long time, moving less than 15% of
-    the time. While it rests no frame timer runs and the status item image is
-    not reassigned. The sleeping cat breathes only occasionally, and the
-    strolling cat takes a few steps and stops. System load does not change the
+  item. Users choose one of four monochrome cats: a mochi loaf (default), a
+  plump back view that sways its tail, a big stretch, and a paw wash.
+  - Every cat is a 23×18pt template image that takes the system label color in
+    light, dark, and pressed menu bar states, at the same width and click target,
+    with its own pixel-fitted bitmap for 1x displays.
+  - New installs default to the mochi loaf. Saved choices from the replaced set
+    move over (sleeping → loaf, strolling → stretch, peeking → paw wash, line →
+    back view); older and unknown values resolve to the loaf. The stored value
+    is rewritten.
+  - A cat moves for 0.6 seconds and then rests for 15-19 seconds, changing the
+    image fewer than 47 times a minute. While it rests no frame timer runs and
+    the status item image is not reassigned. System load does not change the
     motion.
   - Motion stops while displays sleep or the login session is inactive, and the
     cat stays still when the Spill animation setting is off.
@@ -89,7 +89,8 @@ The quick-actions PRD owns that removal boundary and retained window controls.
 - All four cats render cleanly in light, dark, and pressed menu bar states
   without misaligning or shifting hit targets of adjacent Caffeine, text, or
   chart chips.
-- New installs and saved values from earlier styles resolve to the line cat.
+- New installs resolve to the mochi loaf, and saved values from earlier styles
+  follow the migration above.
 - A resting cat has no frame timer and no status item image reassignment; motion
   pauses on display sleep, session resign, or when Spill animation is off.
 - Compact icon/value rendering never becomes the default solely because the menu
@@ -118,8 +119,8 @@ The quick-actions PRD owns that removal boundary and retained window controls.
 - Verify appearance callbacks observe the newly saved values, including rapid
   changes and cancellation; animation toggles work with no periodic status timer.
 - Verify default and earlier-value migration, template rendering, rest-pose clip
-  boundaries, timer shutdown while resting, and the per-cat motion share and
-  image change rate.
+  boundaries, timer shutdown while resting, the motion share and image change
+  rate, canvas clipping, and the 1x bitmap.
 - Visually inspect rendered Light/Dark Korean Menu Bar Preferences and live
   menu bar strips with all four cats for clipping, overlap, blur, and alignment.
 - Compare live CPU with one and three displays before claiming the reported

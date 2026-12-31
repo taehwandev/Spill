@@ -13,8 +13,8 @@ final class TriggerIconAnimatorTests: XCTestCase {
         let animator = TriggerIconAnimator.makeForTesting()
         defer { animator.stop() }
 
-        animator.start(for: .catLine)
-        animator.start(for: .catLine)
+        animator.start(for: .catLoaf)
+        animator.start(for: .catLoaf)
 
         XCTAssertTrue(animator.isRunningForTesting)
         XCTAssertTrue(animator.hasRestTimerForTesting)
@@ -29,51 +29,47 @@ final class TriggerIconAnimatorTests: XCTestCase {
         XCTAssertEqual(animator.phase, 0)
     }
 
-    func testEveryClipEndsInRestWithNoFrameTimerAndNoFurtherRedraws() {
+    func testEveryMotionEndsInRestWithNoFrameTimerAndNoFurtherRedraws() {
         for style in MenuBarTriggerIconStyle.allCases {
-            let motion = TriggerIconMotion.forStyle(style)
             let animator = TriggerIconAnimator.makeForTesting()
             var redraws = 0
             animator.onFrame = { redraws += 1 }
             defer { animator.stop() }
             animator.start(for: style)
 
-            for clip in motion.clips.indices {
-                XCTAssertEqual(animator.clipIndexForTesting, clip)
+            for _ in 0..<2 {
                 redraws = 0
                 animator.startClipForTesting()
                 XCTAssertTrue(animator.hasFrameTimerForTesting, "\(style)")
                 XCTAssertFalse(animator.hasRestTimerForTesting, "\(style)")
 
-                for _ in 0..<motion.frameCount(clip: clip) {
+                for _ in 0..<TriggerIconMotion.frameCount {
                     animator.advanceFrameForTesting()
                 }
 
                 XCTAssertFalse(animator.hasFrameTimerForTesting, "\(style) must stop its frame timer")
                 XCTAssertTrue(animator.hasRestTimerForTesting, "\(style)")
                 XCTAssertEqual(animator.phase, 0, "\(style)")
-                XCTAssertEqual(redraws, motion.frameCount(clip: clip), "\(style)")
+                XCTAssertEqual(redraws, TriggerIconMotion.frameCount, "\(style)")
 
                 // A tick queued before the timer stopped must change nothing.
                 animator.advanceFrameForTesting()
-                XCTAssertEqual(redraws, motion.frameCount(clip: clip), "\(style)")
+                XCTAssertEqual(redraws, TriggerIconMotion.frameCount, "\(style)")
                 XCTAssertEqual(animator.phase, 0, "\(style)")
             }
-            XCTAssertEqual(animator.clipIndexForTesting, 0, "\(style) starts its clips over")
         }
     }
 
-    /// The real run loop timer, not the test hook: the shortest clip plays and then stops.
-    func testRealFrameTimerPlaysAClipAndStops() {
+    /// The real run loop timer, not the test hook: one motion plays and then stops.
+    func testRealFrameTimerPlaysAMotionAndStops() {
         let animator = TriggerIconAnimator.makeForTesting()
         defer { animator.stop() }
-        let motion = TriggerIconMotion.forStyle(.catLine)
         var redraws = 0
         animator.onFrame = { redraws += 1 }
-        animator.start(for: .catLine)
+        animator.start(for: .catLoaf)
         animator.startClipForTesting()
 
-        let finished = expectation(description: "clip finished")
+        let finished = expectation(description: "motion finished")
         finished.assertForOverFulfill = false
         let poll = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in
             MainActor.assumeIsolated {
@@ -84,17 +80,17 @@ final class TriggerIconAnimatorTests: XCTestCase {
         poll.invalidate()
 
         let played = redraws
-        XCTAssertEqual(played, motion.frameCount(clip: 0))
+        XCTAssertEqual(played, TriggerIconMotion.frameCount)
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))
         XCTAssertEqual(redraws, played, "nothing redraws while resting")
         XCTAssertFalse(animator.hasFrameTimerForTesting)
     }
 
-    func testStopMidClipRedrawsTheRestingPose() {
+    func testStopMidMotionRedrawsTheRestingPose() {
         let animator = TriggerIconAnimator.makeForTesting()
         var redraws = 0
         animator.onFrame = { redraws += 1 }
-        animator.start(for: .catWalking)
+        animator.start(for: .catStretch)
         animator.startClipForTesting()
         animator.advanceFrameForTesting()
         XCTAssertGreaterThan(animator.phase, 0)
@@ -111,13 +107,12 @@ final class TriggerIconAnimatorTests: XCTestCase {
         let animator = TriggerIconAnimator.makeForTesting()
         defer { animator.stop() }
 
-        animator.start(for: .catLine)
+        animator.start(for: .catLoaf)
         animator.startClipForTesting()
         animator.advanceFrameForTesting()
-        animator.start(for: .catSleeping)
+        animator.start(for: .catBackview)
 
         XCTAssertEqual(animator.phase, 0)
-        XCTAssertEqual(animator.clipIndexForTesting, 0)
         XCTAssertTrue(animator.hasRestTimerForTesting)
         XCTAssertFalse(animator.hasFrameTimerForTesting)
     }
@@ -130,7 +125,7 @@ final class TriggerIconAnimatorTests: XCTestCase {
         for suspend in setters {
             let animator = TriggerIconAnimator.makeForTesting()
             defer { animator.stop() }
-            animator.start(for: .catPeeking)
+            animator.start(for: .catPawWash)
             animator.startClipForTesting()
             animator.advanceFrameForTesting()
 
@@ -149,62 +144,58 @@ final class TriggerIconAnimatorTests: XCTestCase {
         }
     }
 
-    func testEveryCatMovesUnderFifteenPercentOfTheTimeAndFarBelowTheRetiredLoop() throws {
+    /// The busiest cat of the replaced set changed the image 47 to 65 times a minute.
+    func testEveryCatChangesTheImageLessOftenThanTheReplacedCats() throws {
+        XCTAssertEqual(Double(TriggerIconMotion.frameCount - 1) * TriggerIconMotion.frameInterval, 0.6, accuracy: 1e-9)
         for style in MenuBarTriggerIconStyle.allCases {
-            let motion = TriggerIconMotion.forStyle(style)
             var changes = 0
-            var previous = try XCTUnwrap(MenuBarTriggerIconRenderer.image(style: style, size: 18))
-            for clip in motion.clips.indices {
-                for frame in 1...motion.frameCount(clip: clip) {
-                    let next = try XCTUnwrap(MenuBarTriggerIconRenderer.image(
-                        style: style, phase: motion.phase(clip: clip, frame: frame), size: 18
-                    ))
-                    if next !== previous { changes += 1 }
-                    previous = next
-                }
+            var previous = try XCTUnwrap(MenuBarTriggerIconRenderer.image(style: style))
+            for frame in 1...TriggerIconMotion.frameCount {
+                let next = try XCTUnwrap(MenuBarTriggerIconRenderer.image(
+                    style: style, phase: TriggerIconMotion.phase(frame: frame)
+                ))
+                if next !== previous { changes += 1 }
+                previous = next
             }
 
-            let moving = motion.clips.indices.reduce(0) { $0 + motion.duration(clip: $1) }
-            let meanRest = (motion.restRange.lowerBound + motion.restRange.upperBound) / 2
-            let total = moving + meanRest * Double(motion.clips.count)
+            let meanRest = (TriggerIconMotion.restRange.lowerBound + TriggerIconMotion.restRange.upperBound) / 2
+            let total = TriggerIconMotion.duration + meanRest
             let perMinute = Double(changes) / total * 60
+            let worst = Double(changes) / (TriggerIconMotion.duration + TriggerIconMotion.restRange.lowerBound) * 60
             print(String(
-                format: "trigger-cpu %@ moving=%.1f%% imageChangesPerMinute=%.0f (retired loop %.0f)",
-                style.rawValue, moving / total * 100, perMinute, retiredLoopImageChangesPerMinute
+                format: "trigger-cpu %@ moving=%.1f%% imageChangesPerMinute=%.0f worst=%.0f (retired loop %.0f)",
+                style.rawValue, TriggerIconMotion.duration / total * 100, perMinute, worst,
+                retiredLoopImageChangesPerMinute
             ))
 
-            XCTAssertLessThanOrEqual(moving / total, 0.15, "\(style)")
-            XCTAssertLessThan(perMinute, retiredLoopImageChangesPerMinute / 8, "\(style)")
+            XCTAssertLessThan(TriggerIconMotion.duration / total, 0.05, "\(style)")
+            XCTAssertLessThan(worst, 52, "\(style)")
+            XCTAssertLessThan(perMinute, 47, "\(style)")
         }
     }
 
-    func testPreviewPlaysTheSameClipsAndStaysStillWhileResting() {
-        for style in MenuBarTriggerIconStyle.allCases {
-            let motion = TriggerIconMotion.forStyle(style)
-            let firstClip = motion.duration(clip: 0)
+    func testPreviewPlaysTheSameMotionAndStaysStillWhileResting() {
+        XCTAssertEqual(MenuBarTriggerPreviewClock.phase(elapsed: 0.3, isAnimated: false), 0)
+        XCTAssertGreaterThan(MenuBarTriggerPreviewClock.phase(elapsed: 0.3, isAnimated: true), 0)
+        XCTAssertEqual(
+            MenuBarTriggerPreviewClock.phase(elapsed: TriggerIconMotion.duration + 1, isAnimated: true), 0
+        )
 
-            XCTAssertEqual(MenuBarTriggerPreviewClock.phase(for: style, elapsed: 0.5, isAnimated: false), 0)
-            XCTAssertGreaterThan(MenuBarTriggerPreviewClock.phase(for: style, elapsed: 0.5, isAnimated: true), 0)
-            XCTAssertEqual(
-                MenuBarTriggerPreviewClock.phase(for: style, elapsed: firstClip + 1, isAnimated: true), 0
-            )
-
-            let start = Date(timeIntervalSince1970: 1_000)
-            let entries = MenuBarTriggerPreviewSchedule(style: style, start: start)
-                .entries(from: start, mode: .normal)
-            var iterator = entries.makeIterator()
-            var previous = start
-            var longestGap: TimeInterval = 0
-            for index in 0..<200 {
-                guard let next = iterator.next() else { return XCTFail("the schedule never ends") }
-                if index > 0 {
-                    XCTAssertGreaterThan(next, previous)
-                    longestGap = max(longestGap, next.timeIntervalSince(previous))
-                }
-                previous = next
+        let start = Date(timeIntervalSince1970: 1_000)
+        var iterator = MenuBarTriggerPreviewSchedule(start: start)
+            .entries(from: start, mode: .normal)
+            .makeIterator()
+        var previous = start
+        var longestGap: TimeInterval = 0
+        for index in 0..<200 {
+            guard let next = iterator.next() else { return XCTFail("the schedule never ends") }
+            if index > 0 {
+                XCTAssertGreaterThan(next, previous)
+                longestGap = max(longestGap, next.timeIntervalSince(previous))
             }
-            XCTAssertGreaterThanOrEqual(longestGap, motion.restRange.lowerBound - 0.001, "\(style)")
+            previous = next
         }
+        XCTAssertGreaterThanOrEqual(longestGap, TriggerIconMotion.restRange.lowerBound - 0.001)
     }
 }
 #endif

@@ -143,10 +143,7 @@ extension StatusItemController {
 
         let config = NSImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
         let triggerIconStyle = settings.menuBarTriggerIconStyle
-        if let image = MenuBarTriggerIconRenderer.image(
-            style: triggerIconStyle,
-            size: 18
-        ) {
+        if let image = MenuBarTriggerIconRenderer.image(style: triggerIconStyle) {
             button.image = image
             button.imagePosition = .imageOnly
             button.setAccessibilityLabel("Spill")

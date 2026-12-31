@@ -47,26 +47,28 @@ as trigger state or a compact badge on the Main trigger instead of a separate
 chip in the main item. System and AI values use their own compact status items
 only when the user enables split groups.
 `MenuBarTriggerIconStyle` owns the Main trigger mark across four monochrome
-cats: line cat (`cat_line`, default), sleeping cat (`cat_sleeping`), peeking
-kneading cat (`cat_peeking`), and strolling cat (`cat_walking`).
-`MenuBarTriggerIconCatArt` draws them and `MenuBarTriggerIconRenderer` rasterizes
-each frame into a square `18 × 18 pt` template image (`isTemplate = true`),
-cached by style, phase and size so an unchanged pose reuses one `NSImage`. The
-chip views tint the template with `labelColor`, like the symbols beside it, and
-keep the `24pt` trigger chip (`42pt` grouped with Caffeine).
+cats: mochi loaf (`cat_loaf`, default), tail sway seen from behind
+(`cat_backview`), big stretch (`cat_stretch`), and paw wash (`cat_paw_wash`).
+`MenuBarTriggerIconCatArt` draws them on a `23 × 18 pt` canvas and
+`MenuBarTriggerIconRenderer` rasterizes each frame into one template image
+(`isTemplate = true`) holding a 1x and a 2x bitmap, cached by style, phase and
+height so an unchanged pose reuses one `NSImage`. The 1x bitmap at menu bar size
+is pixel fitted: each eye is three whole pixels and other cuts are at least
+1.15 px wide. The chip views tint the template with `labelColor`, like the
+symbols beside it, and use a `27pt` trigger chip (`46pt` grouped with Caffeine),
+so the cat lands on whole points.
 
-`TriggerIconMotion` lists, per cat, short clips of its motion loop that start and
-end in the resting pose, and the rest range between clips (line 12-20s, sleeping
-24-36s at 8fps, peeking 12-20s, strolling 16-24s; others 12fps). Each cat moves
-less than 15% of the time. `TriggerIconAnimator` plays one clip with a repeating
-frame timer, then invalidates it and waits on a single one-shot rest timer, so a
-resting icon has no frame timer and receives no image assignment. Display sleep
-and an inactive session cancel both timers and park the rest pose; the Spill
-animation setting stops the animator entirely. System load no longer changes
-icon speed or starts extra motion. `MenuBarMetricChipView` and
-`MenuBarMainTriggerChipView` guard `image !==` before reassigning.
+`TriggerIconMotion` is one timing shared by all cats: twelve moving poses at
+50 ms (0.6s), a thirteenth tick back to the resting pose, then a 15-19s rest, so
+the image changes fewer than 47 times a minute. `TriggerIconAnimator` plays the
+motion with a repeating frame timer, then invalidates it and waits on a single
+one-shot rest timer, so a resting icon has no frame timer and receives no image
+assignment. Display sleep and an inactive session cancel both timers and park
+the rest pose; the Spill animation setting stops the animator entirely. System
+load does not change icon speed or start extra motion. `MenuBarMetricChipView`
+and `MenuBarMainTriggerChipView` guard `image !==` before reassigning.
 
-Preferences previews play the same clips through `MenuBarTriggerPreviewClock`
+Preferences previews play the same motion through `MenuBarTriggerPreviewClock`
 and `MenuBarTriggerPreviewSchedule`, which emits no timeline entries while the
 preview rests. Brand lockups use their own `SpillBrandMarkStyle` and keep the
 droplet logo.
@@ -74,10 +76,12 @@ droplet logo.
 Settings impact map (`menuBarTriggerIconStyle` and Menu Bar Preferences tab):
 
 - Persistence owner and default/migration behavior: `SpillSettings` owns
-  `menuBarTriggerIconStyle` in `UserDefaults`. The default is `cat_line` for new
-  and existing installs. Any stored value that is not one of the four cats
-  (`spill`, `drop_*`, `kitten_*`, `cat`, `liquid`, `symbolized_s`, unknown or
-  non-string) resolves to `cat_line` and is rewritten at init. Installation
+  `menuBarTriggerIconStyle` in `UserDefaults`. The default is `cat_loaf`. The
+  replaced cats move to successors (`cat_sleeping` → `cat_loaf`, `cat_walking` →
+  `cat_stretch`, `cat_peeking` → `cat_paw_wash`, `cat_line` → `cat_backview`).
+  Any other stored value (`spill`, `drop_*`, `kitten_*`, `cat`, `liquid`,
+  `symbolized_s`, unknown or non-string) resolves to `cat_loaf`. A converted
+  value is rewritten at init. Installation
   markers are no longer read. `useSpillAnimation` and clock-area settings are
   unchanged.
 - Reading processes: main Spill process only (`PreferencesView` /

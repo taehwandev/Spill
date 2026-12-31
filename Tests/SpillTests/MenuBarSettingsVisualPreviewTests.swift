@@ -79,19 +79,77 @@ final class MenuBarSettingsVisualPreviewTests: XCTestCase {
         ]
 
         for theme in themes {
-            let png = try renderMenuBarComparisonSheet(
-                styles: MenuBarTriggerIconStyle.allCases.map { ($0.title(appLanguage: .korean), $0) },
-                appearanceName: theme.appearance,
-                barFill: theme.barFill,
-                pressed: theme.pressed
-            )
-            try png.write(to: directory.appendingPathComponent(theme.filename), options: .atomic)
-            XCTAssertGreaterThan(png.count, 3_000)
+            for scale in [1, 2] {
+                let png = try renderMenuBarComparisonSheet(
+                    styles: MenuBarTriggerIconStyle.allCases.map { ($0.title(appLanguage: .korean), $0) },
+                    appearanceName: theme.appearance,
+                    barFill: theme.barFill,
+                    pressed: theme.pressed,
+                    scale: CGFloat(scale)
+                )
+                let filename = theme.filename.replacingOccurrences(of: ".png", with: "-\(scale)x.png")
+                try png.write(to: directory.appendingPathComponent(filename), options: .atomic)
+                XCTAssertGreaterThan(png.count, 1_000)
+            }
         }
     }
 
-    /// One GIF per cat: each clip at its real frame rate, with the long rest shortened to 1.5s
-    /// so the whole routine can be watched in one loop.
+    /// The vertical, compact, and split-group presentations with each cat.
+    func testRenderCatLayoutsWhenRequested() throws {
+        guard let outputPath = ProcessInfo.processInfo.environment["SPILL_SETTINGS_PREVIEW_DIR"] else {
+            throw XCTSkip("Set SPILL_SETTINGS_PREVIEW_DIR to render cat layout previews")
+        }
+        let directory = URL(fileURLWithPath: outputPath)
+        _ = NSApplication.shared
+        let appearance = try XCTUnwrap(NSAppearance(named: .darkAqua))
+
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 620, height: 142))
+        container.appearance = appearance
+        container.wantsLayer = true
+        container.layer?.backgroundColor = NSColor(calibratedRed: 0.16, green: 0.17, blue: 0.21, alpha: 1).cgColor
+        let window = NSWindow(contentRect: container.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = appearance
+        window.contentView = container
+
+        appearance.performAsCurrentDrawingAppearance {
+            for (row, style) in MenuBarTriggerIconStyle.allCases.enumerated() {
+                let segments = makeSampleMenuBarSegments(triggerStyle: style)
+                let (caffeine, trigger) = (segments[0], segments[1])
+                let metrics = segments.dropFirst(2)
+                let views = [
+                    // Vertical
+                    MenuBarStatusContentView(segments: segments, layoutStyle: .stacked),
+                    // Compact
+                    MenuBarStatusContentView(
+                        segments: [caffeine.badgeMenuBarSegment(), trigger]
+                            + metrics.map { $0.valueOnlyMenuBarSegment() },
+                        groupsMainCaffeine: true
+                    ),
+                    // Split groups: the main item on its own
+                    MenuBarStatusContentView(segments: [caffeine, trigger]),
+                    MenuBarStatusContentView(segments: [trigger]),
+                ]
+                var x: CGFloat = 14
+                for view in views {
+                    view.translatesAutoresizingMaskIntoConstraints = true
+                    view.appearance = appearance
+                    let size = view.intrinsicContentSize
+                    view.frame = NSRect(
+                        origin: NSPoint(x: x, y: 142 - 32 * CGFloat(row + 1)), size: size
+                    )
+                    container.addSubview(view)
+                    x += size.width + 28
+                }
+            }
+        }
+        container.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        let png = try snapshotView(container, appearance: appearance)
+        try png.write(to: directory.appendingPathComponent("layouts-dark-2x.png"), options: .atomic)
+    }
+
+    /// One GIF per cat: the motion at its real frame rate, with the long rest shortened to 1.5s.
     func testRenderCatMotionGIFsWhenRequested() throws {
         guard let outputPath = ProcessInfo.processInfo.environment["SPILL_SETTINGS_PREVIEW_DIR"] else {
             throw XCTSkip("Set SPILL_SETTINGS_PREVIEW_DIR to render cat motion GIFs")
@@ -100,13 +158,9 @@ final class MenuBarSettingsVisualPreviewTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
         for style in MenuBarTriggerIconStyle.allCases {
-            let motion = TriggerIconMotion.forStyle(style)
-            var frames: [(phase: CGFloat, delay: Double)] = []
-            for clip in motion.clips.indices {
-                frames.append((0, 1.5))
-                frames += (1...motion.frameCount(clip: clip)).map {
-                    (motion.phase(clip: clip, frame: $0), motion.frameInterval)
-                }
+            var frames: [(phase: CGFloat, delay: Double)] = [(0, 1.5)]
+            frames += (1..<TriggerIconMotion.frameCount).map {
+                (TriggerIconMotion.phase(frame: $0), TriggerIconMotion.frameInterval)
             }
             let url = directory.appendingPathComponent("\(style.rawValue).gif")
             let destination = try XCTUnwrap(
@@ -130,7 +184,7 @@ final class MenuBarSettingsVisualPreviewTests: XCTestCase {
         }
     }
 
-    /// Dark and light tiles, each with a large cat and the 36px and 18px menu bar sizes.
+    /// Dark and light tiles, each with a large cat and the 2x and 1x menu bar bitmaps.
     private func gifFrame(style: MenuBarTriggerIconStyle, phase: CGFloat) throws -> CGImage {
         let width = 440
         let height = 200
@@ -147,15 +201,24 @@ final class MenuBarSettingsVisualPreviewTests: XCTestCase {
             let originX = CGFloat(index) * 220
             NSColor(white: isDark ? 0.14 : 0.93, alpha: 1).setFill()
             NSRect(x: originX, y: 0, width: 220, height: 200).fill()
-            for (size, x, y) in [(CGFloat(130), CGFloat(45), CGFloat(60)), (36, 60, 14), (18, 140, 22)] {
-                let glyph = try XCTUnwrap(MenuBarTriggerIconRenderer.image(style: style, phase: phase, size: size))
-                let tinted = NSImage(size: glyph.size, flipped: false) { rect in
-                    glyph.draw(in: rect)
+            // The 18pt bitmaps are drawn pixel for pixel: 46x36 for 2x, 23x18 for 1x.
+            let tiles: [(height: CGFloat, representation: Int, rect: NSRect)] = [
+                (130, 1, NSRect(x: 27, y: 60, width: 166, height: 130)),
+                (18, 1, NSRect(x: 50, y: 14, width: 46, height: 36)),
+                (18, 0, NSRect(x: 140, y: 23, width: 23, height: 18)),
+            ]
+            for tile in tiles {
+                let glyph = try XCTUnwrap(MenuBarTriggerIconRenderer.image(
+                    style: style, phase: phase, height: tile.height
+                ))
+                let bitmap = try XCTUnwrap(glyph.representations[tile.representation] as? NSBitmapImageRep)
+                let tinted = NSImage(size: tile.rect.size, flipped: false) { rect in
+                    bitmap.draw(in: rect)
                     NSColor(white: isDark ? 0.96 : 0.10, alpha: 1).setFill()
                     rect.fill(using: .sourceAtop)
                     return true
                 }
-                tinted.draw(in: NSRect(x: originX + x, y: y, width: size, height: size))
+                tinted.draw(in: NSOffsetRect(tile.rect, originX, 0))
             }
         }
         return try XCTUnwrap(context.makeImage())
@@ -165,7 +228,8 @@ final class MenuBarSettingsVisualPreviewTests: XCTestCase {
         styles: [(label: String, style: MenuBarTriggerIconStyle)],
         appearanceName: NSAppearance.Name,
         barFill: NSColor,
-        pressed: Bool
+        pressed: Bool,
+        scale: CGFloat
     ) throws -> Data {
         let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
         let rowHeight: CGFloat = 32
@@ -174,12 +238,13 @@ final class MenuBarSettingsVisualPreviewTests: XCTestCase {
         let sheetHeight = padding * 2 + rowHeight * CGFloat(styles.count)
 
         let container = NSView(frame: NSRect(x: 0, y: 0, width: sheetWidth, height: sheetHeight))
-        let window = NSWindow(
+        let window = FixedScaleWindow(
             contentRect: container.frame,
             styleMask: [.borderless],
             backing: .buffered,
             defer: false
         )
+        window.fixedScale = scale
         window.isReleasedWhenClosed = false
         window.appearance = appearance
         container.appearance = appearance
@@ -248,7 +313,7 @@ final class MenuBarSettingsVisualPreviewTests: XCTestCase {
         container.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
 
-        return try snapshotView(container, appearance: appearance)
+        return try snapshotView(container, appearance: appearance, scale: scale)
     }
 
     private func makeSampleMenuBarSegments(triggerStyle: MenuBarTriggerIconStyle) -> [MenuBarStatusSegment] {
@@ -381,8 +446,7 @@ final class MenuBarSettingsVisualPreviewTests: XCTestCase {
         return try snapshotView(hostingView, appearance: appearance)
     }
 
-    private func snapshotView(_ view: NSView, appearance: NSAppearance) throws -> Data {
-        let scale: CGFloat = 2
+    private func snapshotView(_ view: NSView, appearance: NSAppearance, scale: CGFloat = 2) throws -> Data {
         let pixelWidth = Int(view.bounds.width * scale)
         let pixelHeight = Int(view.bounds.height * scale)
         let rep = try XCTUnwrap(
@@ -405,4 +469,10 @@ final class MenuBarSettingsVisualPreviewTests: XCTestCase {
         }
         return try XCTUnwrap(rep.representation(using: .png, properties: [:]))
     }
+}
+
+/// Reports a chosen backing scale, so views pick the bitmaps a display of that scale would.
+private final class FixedScaleWindow: NSWindow {
+    var fixedScale: CGFloat = 2
+    override var backingScaleFactor: CGFloat { fixedScale }
 }

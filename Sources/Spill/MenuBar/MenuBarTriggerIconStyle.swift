@@ -2,18 +2,26 @@ import Foundation
 
 /// The menu bar trigger is one of four monochrome cats.
 enum MenuBarTriggerIconStyle: String, CaseIterable, Identifiable, Sendable {
-    // The raw values are new on purpose: every earlier style (`spill`, `drop_*`,
-    // `kitten_*`, `cat`, `liquid`, `symbolized_s`) normalizes to the line cat.
-    case catLine = "cat_line"
-    case catSleeping = "cat_sleeping"
-    case catPeeking = "cat_peeking"
-    case catWalking = "cat_walking"
+    case catLoaf = "cat_loaf"
+    case catBackview = "cat_backview"
+    case catStretch = "cat_stretch"
+    case catPawWash = "cat_paw_wash"
 
-    /// New installs, and any saved value that is not one of the four cats.
-    static let defaultStyle: MenuBarTriggerIconStyle = .catLine
+    /// New installs, and any saved value that is neither a current nor a replaced cat.
+    static let defaultStyle: MenuBarTriggerIconStyle = .catLoaf
+
+    /// The cats this set replaced, so a chosen cat carries over to its successor. Every
+    /// older style (`spill`, `drop_*`, `kitten_*`, `cat`, ...) takes the default.
+    private static let replacedStyles: [String: MenuBarTriggerIconStyle] = [
+        "cat_sleeping": .catLoaf,
+        "cat_walking": .catStretch,
+        "cat_peeking": .catPawWash,
+        "cat_line": .catBackview,
+    ]
 
     static func normalized(rawValue: String?) -> MenuBarTriggerIconStyle {
-        rawValue.flatMap(MenuBarTriggerIconStyle.init(rawValue:)) ?? defaultStyle
+        guard let rawValue else { return defaultStyle }
+        return MenuBarTriggerIconStyle(rawValue: rawValue) ?? replacedStyles[rawValue] ?? defaultStyle
     }
 
     var id: String {
@@ -38,27 +46,27 @@ enum MenuBarTriggerIconStyle: String, CaseIterable, Identifiable, Sendable {
 
     private var titleKey: AppTextKey {
         switch self {
-        case .catLine:
-            return .triggerCatLine
-        case .catSleeping:
-            return .triggerCatSleeping
-        case .catPeeking:
-            return .triggerCatPeeking
-        case .catWalking:
-            return .triggerCatWalking
+        case .catLoaf:
+            return .triggerCatLoaf
+        case .catBackview:
+            return .triggerCatBackview
+        case .catStretch:
+            return .triggerCatStretch
+        case .catPawWash:
+            return .triggerCatPawWash
         }
     }
 
     private var subtitleKey: AppTextKey {
         switch self {
-        case .catLine:
-            return .triggerCatLineSubtitle
-        case .catSleeping:
-            return .triggerCatSleepingSubtitle
-        case .catPeeking:
-            return .triggerCatPeekingSubtitle
-        case .catWalking:
-            return .triggerCatWalkingSubtitle
+        case .catLoaf:
+            return .triggerCatLoafSubtitle
+        case .catBackview:
+            return .triggerCatBackviewSubtitle
+        case .catStretch:
+            return .triggerCatStretchSubtitle
+        case .catPawWash:
+            return .triggerCatPawWashSubtitle
         }
     }
 

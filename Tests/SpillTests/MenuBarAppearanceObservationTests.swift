@@ -20,7 +20,7 @@ final class MenuBarAppearanceObservationTests: XCTestCase {
         await assertChange(\.menuBarStatusHighlightThreshold, key: .menuBarStatusHighlightThreshold,
                            value: .ninety, name: "menu_bar_status_highlight_threshold")
         await assertChange(\.menuBarTriggerIconStyle, key: .menuBarTriggerIconStyle,
-                           value: .catSleeping, name: "menu_bar_trigger_icon_style")
+                           value: .catBackview, name: "menu_bar_trigger_icon_style")
         await assertChange(\.menuBarTokenDisplayMode, key: .menuBarTokenDisplayMode,
                            value: .total, name: "menu_bar_token_display_mode")
         await assertChange(\.useSpillAnimation, key: .useSpillAnimation,
@@ -83,7 +83,7 @@ final class MenuBarAppearanceObservationTests: XCTestCase {
     #if DEBUG
     func testAnimationToggleStopsAndRestartsWithoutAPeriodicStatusLoop() async {
         let settings = SpillSettings(defaults: makeDefaults())
-        settings.menuBarTriggerIconStyle = .catLine
+        settings.menuBarTriggerIconStyle = .catLoaf
         settings.enabledMenuBarStatusItems = []
         XCTAssertNil(SystemStatusRefreshCoordinator.interval(
             isPanelVisible: false, hasMenuBarItems: false,

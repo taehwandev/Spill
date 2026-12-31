@@ -144,10 +144,9 @@ private struct MenuBarTriggerIconCard: View {
     @ViewBuilder
     private var artworkView: some View {
         if shouldAnimateCard, let animationStartDate {
-            TimelineView(MenuBarTriggerPreviewSchedule(style: style, start: animationStartDate)) { context in
+            TimelineView(MenuBarTriggerPreviewSchedule(start: animationStartDate)) { context in
                 let elapsed = context.date.timeIntervalSince(animationStartDate)
                 let phase = MenuBarTriggerPreviewClock.phase(
-                    for: style,
                     elapsed: elapsed,
                     isAnimated: true
                 )
@@ -163,13 +162,13 @@ private struct MenuBarTriggerIconCard: View {
         if let image = MenuBarTriggerIconRenderer.image(
             style: style,
             phase: phase,
-            size: Self.iconHeight
+            height: Self.iconHeight
         ) {
             Image(nsImage: image)
                 .resizable()
                 .interpolation(.high)
                 .antialiased(true)
-                .frame(width: Self.iconHeight, height: Self.iconHeight)
+                .frame(width: image.size.width, height: image.size.height)
                 .foregroundStyle(Color.primary)
         } else {
             Image(systemName: style.symbolName)

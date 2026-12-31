@@ -2,12 +2,11 @@ import SwiftUI
 
 /// Ticks only when the previewed pose changes, so a resting preview redraws nothing.
 struct MenuBarTriggerPreviewSchedule: TimelineSchedule {
-    let style: MenuBarTriggerIconStyle
     let start: Date
 
     func entries(from date: Date, mode: TimelineScheduleMode) -> AnySequence<Date> {
-        let offsets = MenuBarTriggerPreviewClock.frameOffsets(for: style)
-        let cycle = MenuBarTriggerPreviewClock.cycleDuration(for: style)
+        let offsets = MenuBarTriggerPreviewClock.frameOffsets
+        let cycle = MenuBarTriggerPreviewClock.cycleDuration
         let start = start
         let firstCycle = max(0, (date.timeIntervalSince(start) / cycle).rounded(.down))
 

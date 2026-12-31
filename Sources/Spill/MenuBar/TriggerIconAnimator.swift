@@ -9,8 +9,8 @@ import AppKit
 /// to be notified of frames, never own timing themselves.
 ///
 /// Every frame re-renders the whole status item on every display, so the icon moves only in
-/// short clips (see `TriggerIconMotion`) with long rests between them. While it rests there is
-/// no frame timer and nothing redraws — only one one-shot timer waits for the next clip.
+/// short motions (see `TriggerIconMotion`) with long rests between them. While it rests there is
+/// no frame timer and nothing redraws — only one one-shot timer waits for the next motion.
 @MainActor
 final class TriggerIconAnimator {
     static let shared = TriggerIconAnimator()
@@ -19,7 +19,6 @@ final class TriggerIconAnimator {
     var onFrame: (() -> Void)?
 
     private var style: MenuBarTriggerIconStyle?
-    private var clipIndex = 0
     private var frameIndex = 0
     private var frameTimer: Timer?
     private var restTimer: Timer?
@@ -88,12 +87,11 @@ final class TriggerIconAnimator {
         scheduleRest()
     }
 
-    /// Idempotent. Cancels any clip or wait and leaves the icon in its resting pose. Callers
+    /// Idempotent. Cancels any motion or wait and leaves the icon in its resting pose. Callers
     /// stop this when animation is turned off so no timer is left behind.
     func stop() {
         guard style != nil else { return }
         style = nil
-        clipIndex = 0
         invalidateTimers()
         returnToRest()
     }
@@ -113,9 +111,9 @@ final class TriggerIconAnimator {
     }
 
     private func scheduleRest() {
-        guard let style, !isSuspended else { return }
+        guard style != nil, !isSuspended else { return }
         restTimer?.invalidate()
-        let delay = TimeInterval.random(in: TriggerIconMotion.forStyle(style).restRange)
+        let delay = TimeInterval.random(in: TriggerIconMotion.restRange)
         let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
             Task { @MainActor in self?.startClip() }
         }
@@ -126,12 +124,11 @@ final class TriggerIconAnimator {
     }
 
     private func startClip() {
-        guard let style, !isSuspended, frameTimer == nil else { return }
+        guard style != nil, !isSuspended, frameTimer == nil else { return }
         restTimer?.invalidate()
         restTimer = nil
         frameIndex = 0
-        let interval = TriggerIconMotion.forStyle(style).frameInterval
-        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: TriggerIconMotion.frameInterval, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.advanceFrame() }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -139,13 +136,12 @@ final class TriggerIconAnimator {
     }
 
     private func advanceFrame() {
-        // A tick already queued when the clip ended or was cancelled must not restart anything.
-        guard let style, frameTimer != nil else { return }
-        let motion = TriggerIconMotion.forStyle(style)
+        // A tick already queued when the motion ended or was cancelled must not restart anything.
+        guard style != nil, frameTimer != nil else { return }
         frameIndex += 1
-        phase = motion.phase(clip: clipIndex, frame: frameIndex)
+        phase = TriggerIconMotion.phase(frame: frameIndex)
 
-        guard frameIndex >= motion.frameCount(clip: clipIndex) else {
+        guard frameIndex >= TriggerIconMotion.frameCount else {
             onFrame?()
             return
         }
@@ -153,7 +149,6 @@ final class TriggerIconAnimator {
         frameTimer?.invalidate()
         frameTimer = nil
         frameIndex = 0
-        clipIndex = (clipIndex + 1) % motion.clips.count
         onFrame?()
         scheduleRest()
     }
@@ -175,10 +170,6 @@ extension TriggerIconAnimator {
 
     var hasRestTimerForTesting: Bool {
         restTimer != nil
-    }
-
-    var clipIndexForTesting: Int {
-        clipIndex
     }
 
     func startClipForTesting() {
