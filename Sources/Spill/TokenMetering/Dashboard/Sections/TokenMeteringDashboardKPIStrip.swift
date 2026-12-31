@@ -39,8 +39,8 @@ extension TokenMeteringDashboardKPIStrip {
                     .foregroundStyle(kpiColor(for: kpi.id))
 
                 Text(kpi.title.uppercased())
-                    .font(.system(size: 9.5, weight: .black))
-                    .tracking(1.0)
+                    .font(.system(size: 10, weight: .black))
+                    .tracking(0.6)
                     .foregroundStyle(.secondary.opacity(0.85))
                     .lineLimit(1)
                 TokenMeteringLiveUpdateDot(isActive: isTileLiveUpdated, marker: marker)
@@ -101,16 +101,21 @@ extension TokenMeteringDashboardKPIStrip {
 
     private func comparisonBadge(_ comparison: (delta: Int, percentage: Double)) -> some View {
         let isIncrease = comparison.delta >= 0
-        return HStack(spacing: 2) {
+        return HStack(spacing: 3) {
             Image(systemName: isIncrease ? "arrow.up.right" : "arrow.down.right")
-                .font(.system(size: 7, weight: .black))
+                .font(.system(size: 9, weight: .bold))
             Text(String(format: "%.0f%%", abs(comparison.percentage)))
-                .font(.system(size: 8, weight: .black))
+                .font(.system(size: 10, weight: .bold))
+                .monospacedDigit()
         }
-        .foregroundStyle(isIncrease ? Color.green : Color.red)
-        .padding(.horizontal, 5)
-        .padding(.vertical, 2)
-        .background((isIncrease ? Color.green : Color.red).opacity(0.1), in: Capsule())
+        .foregroundStyle(Color.primary.opacity(0.76))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2.5)
+        .background(Color.primary.opacity(0.06), in: Capsule())
+        .overlay {
+            Capsule()
+                .stroke(Color.primary.opacity(0.10), lineWidth: 0.5)
+        }
     }
 
     private func kpiIcon(for id: String) -> String {

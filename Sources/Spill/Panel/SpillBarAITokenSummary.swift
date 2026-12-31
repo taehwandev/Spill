@@ -34,7 +34,7 @@ private extension SpillBarAITokenSummary {
                             .monospacedDigit()
 
                         Text(AppL10n.text(.tokens, appLanguage: settings.appLanguage))
-                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
                             .foregroundStyle(.secondary)
                     }
 
@@ -95,9 +95,9 @@ private extension SpillBarAITokenSummary {
             tokenSyncBadge
 
             Text(settings.menuBarTokenDisplayMode.title(appLanguage: settings.appLanguage))
-                .font(.system(size: 8.5, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .padding(.horizontal, 6)
-                .frame(height: 17)
+                .frame(height: 19)
                 .foregroundStyle(.secondary)
                 .background(Color.primary.opacity(0.06), in: Capsule())
         }
@@ -105,9 +105,9 @@ private extension SpillBarAITokenSummary {
 
     private var tokenSyncBadge: some View {
         Text(tokenSyncBadgeText)
-            .font(.system(size: 8.5, weight: .bold))
-            .padding(.horizontal, 5)
-            .frame(height: 17)
+            .font(.system(size: 10, weight: .bold))
+            .padding(.horizontal, 6)
+            .frame(height: 19)
             .foregroundStyle(tokenSyncBadgeColor)
             .background(tokenSyncBadgeColor.opacity(0.12), in: Capsule())
     }

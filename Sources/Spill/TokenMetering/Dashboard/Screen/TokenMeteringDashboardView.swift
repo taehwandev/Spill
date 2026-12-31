@@ -19,7 +19,7 @@ struct TokenMeteringDashboardView: View {
     @State private var resolvedLanguage: TokenMeteringLanguage
     @State private var aiToolVisibilityObserver: NSObjectProtocol?
     @State private var visibleAIToolsSyncTask: Task<Void, Never>?
-    @StateObject private var limitStore = TokenUsageDashboardLimitStore()
+    @StateObject private var limitStore: TokenUsageDashboardLimitStore
     private var limitSnapshots: [TokenUsageLimitSnapshot] { limitStore.snapshots }
     private let refreshAction: () -> Void
     private let settingsAction: () -> Void
@@ -139,6 +139,7 @@ extension TokenMeteringDashboardView {
         cloudServiceStatusStore: CloudServiceStatusStore = CloudServiceStatusStore(),
         aiStatusStore: AIStatusStore = AIStatusStore(),
         settings: SpillSettings = .shared,
+        limitStore: TokenUsageDashboardLimitStore = TokenUsageDashboardLimitStore(),
         refreshAction: @escaping () -> Void = {},
         settingsAction: @escaping () -> Void = {},
         developerOptionsAction: @escaping () -> Void = {},
@@ -149,6 +150,7 @@ extension TokenMeteringDashboardView {
         self.cloudServiceStatusStore = cloudServiceStatusStore
         self.aiStatusStore = aiStatusStore
         _settings = ObservedObject(wrappedValue: settings)
+        _limitStore = StateObject(wrappedValue: limitStore)
         _resolvedLanguage = State(initialValue: TokenMeteringLanguage.current(appLanguage: settings.appLanguage))
         self.refreshAction = refreshAction
         self.settingsAction = settingsAction
@@ -259,24 +261,28 @@ extension TokenMeteringDashboardView {
         }
     }
 
+    static let sideColumnWidth: CGFloat = 304
+
     @ViewBuilder
     private var sideColumn: some View {
-        if let selectedSession = store.snapshot.selectedSession,
-           !showsDashboardPlaceholder {
-            receiverPanel(selectedSession)
-                .padding(.vertical, 12)
+        Group {
+            if let selectedSession = store.snapshot.selectedSession,
+               !showsDashboardPlaceholder {
+                receiverPanel(selectedSession)
+                    .padding(.vertical, 12)
+                    .transition(.opacity)
+            } else {
+                TokenMeteringDashboardRightRail(
+                    store: store,
+                    aiStatusStore: aiStatusStore,
+                    settings: settings,
+                    language: currentLanguage,
+                    showsPlaceholder: showsDashboardPlaceholder
+                )
                 .transition(.opacity)
-        } else {
-            TokenMeteringDashboardRightRail(
-                store: store,
-                aiStatusStore: aiStatusStore,
-                settings: settings,
-                language: currentLanguage,
-                showsPlaceholder: showsDashboardPlaceholder
-            )
-            .frame(width: 286)
-            .transition(.opacity)
+            }
         }
+        .frame(width: Self.sideColumnWidth)
     }
 
 }
@@ -298,7 +304,6 @@ extension TokenMeteringDashboardView {
                 store.updateAlias(for: workItemID, alias: alias)
             }
         )
-        .frame(width: 320)
     }
 
     private var topHeader: some View {

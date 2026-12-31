@@ -42,16 +42,16 @@ extension TokenMeteringDashboardDetailPanel {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(t(.selectedWorkItemHeader))
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.secondary)
                 Text(detailSession.title)
                     .font(.system(size: 14, weight: .bold))
                     .lineLimit(2)
                 HStack(spacing: 4) {
                     Image(systemName: "folder.fill")
-                        .font(.system(size: 8.5, weight: .bold))
+                        .font(.system(size: 10, weight: .bold))
                     Text(detailSession.projectTitle)
-                        .font(.system(size: 9.5, weight: .semibold))
+                        .font(.system(size: 10, weight: .semibold))
                 }
                 .foregroundStyle(.secondary)
                 Text(detailSession.detail)
@@ -112,8 +112,9 @@ extension TokenMeteringDashboardDetailPanel {
             }
 
             Text(t(.localAliasDetail))
-                .font(.system(size: 8.5, weight: .medium))
+                .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(10)
         .background(Color.primary.opacity(0.02), in: RoundedRectangle(cornerRadius: 8))
@@ -196,7 +197,7 @@ extension TokenMeteringDashboardDetailPanel {
                 Text("\(t(.diagnosticsSessionID)): \(session.id)")
                 Text("\(t(.diagnosticsRunID)): \(session.runID)")
             }
-            .font(.system(size: 9, design: .monospaced))
+            .font(.system(size: 10, design: .monospaced))
             .foregroundStyle(.secondary)
             .padding(.top, 4)
         } label: {
@@ -217,7 +218,7 @@ extension TokenMeteringDashboardDetailPanel {
     ) -> some View where Rows.Element == TokenUsageDashboardBarRow {
         VStack(alignment: .leading, spacing: 7) {
             Text(title)
-                .font(.system(size: 9, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.secondary)
             compactSummaryRows(rows, emptyText: emptyText, idPrefix: idPrefix)
         }

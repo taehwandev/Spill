@@ -22,8 +22,8 @@ struct TokenMeteringDashboardRailPanel<Content: View>: View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 6) {
                 Text(title.uppercased())
-                    .font(.system(size: 9, weight: .black))
-                    .tracking(1.0)
+                    .font(.system(size: 10, weight: .black))
+                    .tracking(0.6)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 4)
                 if let infoTitle, let infoDetail {

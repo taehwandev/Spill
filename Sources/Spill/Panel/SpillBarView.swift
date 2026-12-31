@@ -81,7 +81,7 @@ extension SpillBarView {
                     .lineLimit(1)
 
                 Text(updateBannerSubtitle)
-                    .font(.system(size: 9.5, weight: .medium))
+                    .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -368,8 +368,8 @@ extension SpillBarView {
     private func sectionHeader(_ title: String, symbolName: String) -> some View {
         HStack {
             Text(title.uppercased())
-                .font(.system(size: 9.5, weight: .bold))
-                .tracking(1.2)
+                .font(.system(size: 10, weight: .bold))
+                .tracking(0.8)
                 .foregroundStyle(.secondary.opacity(0.7))
 
             Spacer()
@@ -576,7 +576,7 @@ extension SpillBarView {
             // Left Column: Directional / Sizing Positions
             VStack(alignment: .center, spacing: 6) {
                 Text(AppL10n.text(.positions, appLanguage: settings.appLanguage))
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.secondary.opacity(0.8))
                     .padding(.leading, 1)
 
@@ -610,7 +610,7 @@ extension SpillBarView {
             // Right Column: State & Utilities
             VStack(alignment: .center, spacing: 6) {
                 Text(AppL10n.text(.utilities, appLanguage: settings.appLanguage))
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.secondary.opacity(0.8))
                     .padding(.leading, 1)
 
@@ -887,14 +887,14 @@ private struct ResourceLoadChartView: View {
                 legendDot(color: tint)
 
                 Text(primaryTitle)
-                    .font(.system(size: 7.5, weight: .bold, design: .rounded))
+                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
                     .lineLimit(1)
                     .foregroundStyle(tint)
 
                 Spacer(minLength: 4)
 
                 Text("Pk \(Self.percentText(normalizedPeakRatio))")
-                    .font(.system(size: 7.5, weight: .bold, design: .rounded))
+                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .lineLimit(1)
                     .foregroundStyle(normalizedPeakRatio >= normalizedThresholdRatio ? Color.red : .secondary)
@@ -940,7 +940,7 @@ private struct ResourceLoadChartView: View {
                 Text("\(secondaryTitle) \(Self.percentText(normalizedSecondaryRatio))")
                     .foregroundStyle(.secondary)
             }
-            .font(.system(size: 7.5, weight: .semibold, design: .rounded))
+            .font(.system(size: 8.5, weight: .semibold, design: .rounded))
             .monospacedDigit()
             .lineLimit(1)
         }

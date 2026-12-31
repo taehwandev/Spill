@@ -9,8 +9,8 @@ struct TokenMeteringDashboardTableHeader: View {
 
     var body: some View {
         Text(title.uppercased())
-            .font(.system(size: 9, weight: .black))
-            .tracking(1.0)
+            .font(.system(size: 10, weight: .bold))
+            .tracking(0.6)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

@@ -14,12 +14,12 @@ struct TokenMeteringDashboardStatusBadge: View {
                     .frame(width: 5, height: 5)
             }
             Text(text.uppercased())
-                .font(.system(size: 8, weight: .bold))
-                .tracking(0.8)
+                .font(.system(size: 10, weight: .bold))
+                .tracking(0.5)
         }
         .foregroundStyle(tint.opacity(0.85))
-        .padding(.horizontal, 6)
-        .frame(height: 17)
+        .padding(.horizontal, 7)
+        .frame(height: 19)
         .background(
             Capsule(style: .continuous)
                 .fill(tint.opacity(0.08))

@@ -101,7 +101,7 @@ extension TokenMeteringDashboardFilterBar {
             .accessibilityAddTraits(isSelected ? .isSelected : [])
 
             Text(filter.detail)
-                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -239,7 +239,7 @@ extension TokenMeteringDashboardFilterBar {
                 // caption so the period name remains the control's label.
                 if showsTotal {
                     Text(filter.detail)
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(isSelected ? selectedControlAccent.opacity(0.7) : Color.secondary.opacity(0.75))
                         .lineLimit(1)
                 }

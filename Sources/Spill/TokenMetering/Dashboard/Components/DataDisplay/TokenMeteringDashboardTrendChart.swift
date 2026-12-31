@@ -44,7 +44,7 @@ private extension TokenMeteringDashboardTrendChart {
             .transition(.opacity.combined(with: .scale(scale: 0.96)))
         } else {
             Text(TokenMeteringL10n.text(.trendHoverGuide, language: language))
-                .font(.system(size: 9.5, weight: .medium))
+                .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.secondary.opacity(0.35))
                 .transition(.opacity)
         }
@@ -126,7 +126,7 @@ private extension TokenMeteringDashboardTrendChart {
             .frame(height: chartHeight)
 
             Text(bucket.title)
-                .font(.system(size: 7.5, weight: isHighlighted ? .bold : .semibold, design: .monospaced))
+                .font(.system(size: 8.5, weight: isHighlighted ? .bold : .semibold, design: .monospaced))
                 .foregroundStyle(isHighlighted ? Color.primary : (bucket.hasEvents ? Color.secondary : Color.secondary.opacity(0.4)))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)

@@ -169,10 +169,10 @@ extension TokenMeteringDashboardDistributionPanel {
                         .fill(share.tool.dashboardTint)
                         .frame(width: 6, height: 6)
                     Text(share.tool.compactDashboardLabel(language: language))
-                        .font(.system(size: 9.5, weight: .semibold))
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(isHovered ? .primary : .secondary)
                     Text(TokenUsageDashboardSnapshot.formatPercentage(share.ratio * 100.0))
-                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundStyle(share.tool.dashboardTint)
                         .contentTransition(.numericText())
                 }
@@ -202,11 +202,12 @@ extension TokenMeteringDashboardDistributionPanel {
     /// identity in bars and legends, so a percentage never reads as a series.
     private func metricValueBadge(_ value: String, isHovered: Bool) -> some View {
         Text(value)
-            .font(.system(size: 8.5, weight: .black, design: .rounded))
+            .font(.system(size: 10, weight: .bold, design: .rounded))
+            .monospacedDigit()
             .lineLimit(1)
             .contentTransition(.numericText())
-            .padding(.horizontal, 5)
-            .frame(height: 17)
+            .padding(.horizontal, 6)
+            .frame(height: 19)
             .foregroundStyle(isHovered ? Color.primary : Color.secondary)
             .background(Color.primary.opacity(isHovered ? 0.10 : 0.06), in: Capsule(style: .continuous))
             .overlay {

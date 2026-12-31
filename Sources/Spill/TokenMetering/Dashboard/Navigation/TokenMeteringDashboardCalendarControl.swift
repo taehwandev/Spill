@@ -126,8 +126,8 @@ extension TokenMeteringDashboardCalendarControl {
         } label: {
             HStack(spacing: 6) {
                 Text(t(.periodToday).uppercased())
-                    .font(.system(size: 8, weight: .black))
-                    .tracking(0.8)
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.5)
                 Text(store.snapshot.todayCalendarDayTitle)
                     .font(.system(size: 10, weight: .bold))
                 Spacer(minLength: 0)

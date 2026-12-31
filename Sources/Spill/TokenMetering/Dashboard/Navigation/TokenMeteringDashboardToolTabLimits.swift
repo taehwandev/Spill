@@ -71,7 +71,7 @@ struct TokenMeteringDashboardToolTabLimits: View {
     private func column(_ gauge: TokenUsageLimitSnapshot, now: Date) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(presentation.columnTitle(for: gauge))
-                .font(.system(size: 9.5, weight: .medium))
+                .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 3) {
@@ -95,7 +95,7 @@ struct TokenMeteringDashboardToolTabLimits: View {
             // neighboring columns and cards stay on one baseline.
             Text(presentation.columnReset(for: gauge, now: now)
                 .map { TokenMeteringL10n.limitsResetsAt($0, language: presentation.language) } ?? " ")
-                .font(.system(size: 9, weight: .medium))
+                .font(.system(size: 10, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(.tertiary)
         }
@@ -108,7 +108,7 @@ struct TokenMeteringDashboardToolTabLimits: View {
 
     private func emptyLine(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 9.5, weight: .medium))
+            .font(.system(size: 10, weight: .medium))
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .truncationMode(.tail)

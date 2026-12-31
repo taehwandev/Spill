@@ -16,7 +16,7 @@ struct TokenMeteringDashboardTrendBucketSummary: View {
                 Spacer(minLength: 8)
 
                 Text(TokenMeteringL10n.localEventsDetail(eventCount: bucket.eventCount, language: language))
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
@@ -49,7 +49,7 @@ struct TokenMeteringDashboardTrendBucketSummary: View {
                             .frame(height: 6.5)
 
                             Text(row.value)
-                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.75)

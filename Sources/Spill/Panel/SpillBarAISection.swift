@@ -25,8 +25,8 @@ private extension SpillBarAISection {
     private var aiSectionHeader: some View {
         HStack(spacing: 8) {
             Text("AI")
-                .font(.system(size: 9.5, weight: .bold))
-                .tracking(1.2)
+                .font(.system(size: 10, weight: .bold))
+                .tracking(0.8)
                 .foregroundStyle(.secondary.opacity(0.7))
 
             if !visibleStatuses.isEmpty {
@@ -35,7 +35,7 @@ private extension SpillBarAISection {
                     processCount: runningProcessCount,
                     appLanguage: settings.appLanguage
                 ))
-                .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .foregroundStyle(.secondary.opacity(0.7))
                 .monospacedDigit()
             }
@@ -46,7 +46,7 @@ private extension SpillBarAISection {
                 state: serviceStatusControlState,
                 appLanguage: settings.appLanguage,
                 height: 22,
-                fontSize: 9.5,
+                fontSize: 10,
                 horizontalPadding: 7
             ) {
                 showsServiceStatusDashboard = true

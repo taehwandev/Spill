@@ -40,7 +40,7 @@ struct TokenMeteringDashboardCompactSummaryRows<Rows: Collection>: View where Ro
                         }
                         Spacer(minLength: 4)
                         Text(row.value)
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .foregroundStyle(.secondary)
                             .contentTransition(.numericText())
                             .animation(.snappy(duration: 0.35), value: row.value)

@@ -13,7 +13,7 @@ struct TokenMeteringDashboardSetupPanel: View {
         ) {
             VStack(alignment: .leading, spacing: 9) {
                 Text(TokenMeteringSetupL10n.text(setupActionStore.statusTextKey, language: language))
-                    .font(.system(size: 9.5, weight: .medium))
+                    .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 

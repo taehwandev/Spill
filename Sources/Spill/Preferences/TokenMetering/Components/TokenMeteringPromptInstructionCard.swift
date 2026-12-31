@@ -45,7 +45,7 @@ struct TokenMeteringPromptInstructionCard: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(TokenMeteringSetupL10n.text(setupActionStore.statusTextKey, language: language))
-                        .font(.system(size: 9.5, weight: .semibold))
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.teal)
                         .fixedSize(horizontal: false, vertical: true)
                 }

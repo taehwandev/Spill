@@ -77,7 +77,7 @@ struct TokenMeteringSetupActionControls: View {
                 Text(title)
                     .font(.system(size: 10.5, weight: .bold))
                 Text(detail)
-                    .font(.system(size: 9.5, weight: .medium))
+                    .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

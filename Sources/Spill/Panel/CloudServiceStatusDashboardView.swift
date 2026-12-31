@@ -27,7 +27,7 @@ struct CloudServiceStatusDashboardView: View {
                 .padding(.vertical, 2)
 
             Text(footerText)
-                .font(.system(size: 9, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.secondary.opacity(0.8))
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -83,7 +83,7 @@ private extension CloudServiceStatusDashboardView {
                     .foregroundStyle(.primary)
 
                 Text(guidance.detail)
-                    .font(.system(size: 9.5, weight: .medium))
+                    .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -110,7 +110,7 @@ private extension CloudServiceStatusDashboardView {
                     .foregroundStyle(.primary)
 
                 Text(headerSubtitle)
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -178,13 +178,13 @@ private extension CloudServiceStatusDashboardView {
                     Spacer(minLength: 6)
 
                     Text(item.health.serverStatusHeaderTitle)
-                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
                         .foregroundStyle(item.health.serverStatusTint)
                         .lineLimit(1)
                 }
 
                 Text(item.detail)
-                    .font(.system(size: 9.5, weight: .medium))
+                    .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)

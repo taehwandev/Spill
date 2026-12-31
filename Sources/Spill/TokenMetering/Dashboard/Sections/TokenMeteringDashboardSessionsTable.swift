@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct TokenMeteringDashboardSessionsTable: View {
+    static let collapsedSessionLimit = 8
+
     @ObservedObject var store: TokenUsageDashboardStore
     let language: TokenMeteringLanguage
     let selectedControlAccent: Color
@@ -8,6 +10,7 @@ struct TokenMeteringDashboardSessionsTable: View {
     let requestClear: (TokenUsageClearScope) -> Void
     @State private var hoveredSessionID: String? = nil
     @State private var hoveredProjectFilterID: String? = nil
+    @State private var showsAllSessions = false
 }
 
 extension TokenMeteringDashboardSessionsTable {
@@ -44,12 +47,56 @@ extension TokenMeteringDashboardSessionsTable {
                     .padding(.horizontal, 12)
                     .padding(.bottom, 8)
 
-                    ForEach(store.snapshot.sessions.prefix(8)) { session in
+                    let allSessions = store.snapshot.sessions
+                    let visibleSessions = showsAllSessions
+                        ? allSessions
+                        : Array(allSessions.prefix(Self.collapsedSessionLimit))
+
+                    ForEach(visibleSessions) { session in
                         sessionRow(session)
+                    }
+
+                    if allSessions.count > Self.collapsedSessionLimit {
+                        showAllSessionsToggle(totalCount: allSessions.count)
                     }
                 }
             }
         }
+        .onChange(of: store.selectedTool) { _, _ in
+            showsAllSessions = false
+        }
+        .onChange(of: store.selectedPeriod) { _, _ in
+            showsAllSessions = false
+        }
+        .onChange(of: store.selectedProjectID) { _, _ in
+            showsAllSessions = false
+        }
+    }
+
+    private func showAllSessionsToggle(totalCount: Int) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.16)) {
+                showsAllSessions.toggle()
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(
+                    showsAllSessions
+                        ? t(.showFewerRows)
+                        : TokenMeteringL10n.showAllRows(count: totalCount, language: language)
+                )
+                .font(.system(size: 10, weight: .semibold))
+                Image(systemName: showsAllSessions ? "chevron.up" : "chevron.down")
+                    .font(.system(size: 9, weight: .bold))
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 6)
+        .accessibilityAddTraits(.isButton)
     }
 
     @ViewBuilder
@@ -57,7 +104,7 @@ extension TokenMeteringDashboardSessionsTable {
         if store.snapshot.projectFilters.count > 2 {
             VStack(alignment: .leading, spacing: 5) {
                 Text(t(.folderFilterHeader))
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.secondary)
 
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -83,12 +130,12 @@ extension TokenMeteringDashboardSessionsTable {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: filter.projectID == nil ? "folder" : "folder.fill")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 10, weight: .bold))
                 Text(filter.title)
                     .font(.system(size: 10, weight: .bold))
                     .lineLimit(1)
                 Text(filter.detail)
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .foregroundStyle(isSelected ? selectedControlAccent.opacity(0.82) : .secondary)
                     .lineLimit(1)
             }
@@ -142,10 +189,10 @@ extension TokenMeteringDashboardSessionsTable {
                     }
                     HStack(spacing: 4) {
                         Image(systemName: isSelected ? "folder.fill" : "folder")
-                            .font(.system(size: 8.5, weight: .semibold))
+                            .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(isSelected ? selectedControlAccent : .secondary)
                         Text(session.projectTitle)
-                            .font(.system(size: 9, weight: .medium))
+                            .font(.system(size: 10, weight: .medium))
                             .lineLimit(1)
                             .foregroundStyle(isSelected ? .primary : .secondary)
                     }

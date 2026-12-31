@@ -147,7 +147,7 @@ extension TokenMeteringDashboardToolTab {
             Spacer(minLength: 6)
 
             Text(usageSummary)
-                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .foregroundStyle(isSelected ? tint.opacity(0.85) : .secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)

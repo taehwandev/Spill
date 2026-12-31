@@ -18,7 +18,7 @@ struct TokenMeteringSetupSection: View {
                     .font(.system(size: 13, weight: .bold))
                 Spacer()
                 Text(t(.recommended))
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.teal)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)

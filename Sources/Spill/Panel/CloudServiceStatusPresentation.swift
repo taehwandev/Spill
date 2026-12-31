@@ -371,11 +371,11 @@ struct CloudServiceStatusBadge: View {
                 .font(.system(size: 8, weight: .bold))
 
             Text(item.health.serverStatusBadgeTitle(appLanguage: appLanguage))
-                .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                .font(.system(size: 10, weight: .bold, design: .rounded))
                 .lineLimit(1)
         }
-        .padding(.horizontal, 5)
-        .frame(height: 18)
+        .padding(.horizontal, 6)
+        .frame(height: 19)
         .foregroundStyle(item.health.serverStatusTint)
         .background(
             item.health.serverStatusTint.opacity(item.health.isServerIssue ? 0.20 : 0.13),

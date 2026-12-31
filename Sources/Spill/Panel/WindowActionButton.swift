@@ -24,8 +24,9 @@ struct WindowActionButton: View {
 
                 if shortcutKey != .off {
                     Text(shortcutText)
-                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .font(.system(size: 10, weight: .medium, design: .rounded))
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(Color.secondary)
                 }
 

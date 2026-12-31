@@ -10,8 +10,8 @@ struct TokenMeteringDashboardMetricPill: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 5) {
                 Text(title.uppercased())
-                    .font(.system(size: 8, weight: .black))
-                    .tracking(0.8)
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.5)
                     .foregroundStyle(.secondary)
                 TokenMeteringLiveUpdateDot(isActive: isLiveUpdated, marker: marker)
             }
