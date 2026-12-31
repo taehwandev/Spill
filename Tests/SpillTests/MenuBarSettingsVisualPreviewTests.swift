@@ -23,7 +23,6 @@ final class MenuBarSettingsVisualPreviewTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
         let settings = SpillSettings(defaults: defaults)
-        settings.appLanguage = .korean
         settings.enabledMenuBarStatusItems = [.caffeine, .cpu, .memory, .ai]
 
         let navigationState = PreferencesNavigationState()
@@ -34,22 +33,30 @@ final class MenuBarSettingsVisualPreviewTests: XCTestCase {
             ("dark", .darkAqua, .dark, NSColor(calibratedRed: 0.13, green: 0.135, blue: 0.15, alpha: 1))
         ]
 
-        for entry in appearances {
-            let rootView = makePreferencesPreviewShell(
-                settings: settings,
-                navigationState: navigationState,
-                colorScheme: entry.scheme,
-                backgroundColor: entry.bg
-            )
-            let data = try renderSwiftUIView(
-                rootView,
-                width: 720,
-                appearanceName: entry.name,
-                backgroundColor: entry.bg
-            )
-            let fileURL = directory.appendingPathComponent("\(prefix)-\(entry.suffix).png")
-            try data.write(to: fileURL, options: .atomic)
-            XCTAssertGreaterThan(data.count, 5_000)
+        let languages: [(code: String, language: SpillAppLanguage)] = [
+            ("ko", .korean),
+            ("en", .english),
+            ("ja", .japanese)
+        ]
+        for (code, language) in languages {
+            settings.appLanguage = language
+            for entry in appearances {
+                let rootView = makePreferencesPreviewShell(
+                    settings: settings,
+                    navigationState: navigationState,
+                    colorScheme: entry.scheme,
+                    backgroundColor: entry.bg
+                )
+                let data = try renderSwiftUIView(
+                    rootView,
+                    width: 720,
+                    appearanceName: entry.name,
+                    backgroundColor: entry.bg
+                )
+                let fileURL = directory.appendingPathComponent("\(prefix)-\(code)-\(entry.suffix).png")
+                try data.write(to: fileURL, options: .atomic)
+                XCTAssertGreaterThan(data.count, 5_000)
+            }
         }
     }
 
