@@ -50,7 +50,7 @@ struct ClockAreaStatusPreferencesSection: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
-                    .frame(width: 170)
+                    .frame(width: 170, alignment: .trailing)
                 }
             }
         }

@@ -32,7 +32,7 @@ struct MenuBarOptionPickerRow<Value: Hashable, Content: View>: View {
             }
             .labelsHidden()
             .pickerStyle(.segmented)
-            .frame(maxWidth: 210)
+            .frame(maxWidth: 210, alignment: .trailing)
         }
     }
 }
