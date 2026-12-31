@@ -1,19 +1,21 @@
 import AppKit
 
 enum SpillPanelContentSizer {
-    private static let verticalPadding: CGFloat = 20
-    private static let topLevelSpacing: CGFloat = 14
-    private static let dividerHeight: CGFloat = 1
+    private static let verticalPadding: CGFloat = 16
+    private static let topLevelSpacing: CGFloat = 8
+    private static let dividerBlockHeight: CGFloat = 6
+    private static let headerHeight: CGFloat = 28
     private static let updateBannerHeight: CGFloat = 38
     private static let sectionHeaderHeight: CGFloat = 14
-    private static let statusSectionSpacing: CGFloat = 6
-    private static let sectionContentSpacing: CGFloat = 5
-    private static let aiSectionSpacing: CGFloat = 7
-    private static let tokenMeteringHeight: CGFloat = 82
-    private static let statusRowHeight: CGFloat = 64
-    private static let statusRowSpacing: CGFloat = 7
-    private static let windowActionHeight: CGFloat = 58
-    private static let windowActionSpacing: CGFloat = 6
+    private static let statusSectionSpacing: CGFloat = 4
+    private static let sectionContentSpacing: CGFloat = 4
+    private static let aiSectionHeaderHeight: CGFloat = 22
+    private static let aiSectionSpacing: CGFloat = 5
+    private static let tokenMeteringHeight: CGFloat = 66
+    private static let statusRowHeight: CGFloat = 48
+    private static let statusRowSpacing: CGFloat = 5
+    private static let windowActionHeight: CGFloat = 46
+    private static let windowActionSpacing: CGFloat = 5
 }
 
 extension SpillPanelContentSizer {
@@ -28,14 +30,14 @@ extension SpillPanelContentSizer {
         let showsStatusSection = statusModuleCount > 0
         let showsAISection = showsTokenMetering
         let dividerCount = 1 + (showsStatusSection ? 1 : 0) + (showsAISection ? 1 : 0)
-        let topLevelChildCount = 3
+        let topLevelChildCount = 2
             + (showsUpdateBanner ? 1 : 0)
-            + (showsStatusSection ? 2 : 0)
-            + (showsAISection ? 2 : 0)
+            + (showsStatusSection ? 1 : 0)
+            + (showsAISection ? 1 : 0)
         let topLevelGapHeight = CGFloat(max(0, topLevelChildCount - 1)) * topLevelSpacing
-        let dividerTotalHeight = CGFloat(dividerCount) * dividerHeight
+        let dividerTotalHeight = CGFloat(dividerCount) * dividerBlockHeight
         let desiredHeight = verticalPadding
-            + 34
+            + headerHeight
             + (showsUpdateBanner ? updateBannerHeight : 0)
             + topLevelGapHeight
             + dividerTotalHeight
@@ -80,7 +82,7 @@ private extension SpillPanelContentSizer {
 
     private static func aiSectionHeight(showsTokenMetering: Bool) -> CGFloat {
         guard showsTokenMetering else { return 0 }
-        return sectionHeaderHeight + aiSectionSpacing + tokenMeteringHeight
+        return aiSectionHeaderHeight + aiSectionSpacing + tokenMeteringHeight
     }
 
     private static func windowActionsSectionHeight(actionCount: Int) -> CGFloat {

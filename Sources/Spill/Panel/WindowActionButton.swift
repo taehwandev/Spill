@@ -10,12 +10,12 @@ struct WindowActionButton: View {
 
     var body: some View {
         Button(action: perform) {
-            VStack(spacing: 3) {
+            VStack(spacing: 2) {
                 Spacer(minLength: 0)
 
                 Image(systemName: action.symbolName ?? "macwindow")
-                    .font(.system(size: 16, weight: .semibold))
-                    .frame(width: 20, height: 16)
+                    .font(.system(size: 14, weight: .semibold))
+                    .frame(width: 18, height: 15)
 
                 Text(labelText)
                     .font(.system(size: 10.5, weight: .medium, design: .rounded))
@@ -33,7 +33,7 @@ struct WindowActionButton: View {
                 Spacer(minLength: 0)
             }
             .foregroundStyle(foregroundColor)
-            .frame(width: 76, height: 58)
+            .frame(width: 76, height: 46)
             .background(backgroundColor, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .shadow(color: .black.opacity(0.03), radius: 1, y: 0.5)
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))

@@ -20,9 +20,13 @@ struct SpillBarView: View {
         panelStore.state
     }
 
+    private var compactSectionSpacing: CGFloat {
+        max(5, CGFloat(settings.panelSectionSpacing) * 0.55)
+    }
+
     var body: some View {
         ScrollView(.vertical) {
-            VStack(spacing: settings.panelSectionSpacing) {
+            VStack(spacing: compactSectionSpacing) {
                 header
 
                 if updateStore.showsDashboardUpdateStatus {
@@ -30,21 +34,27 @@ struct SpillBarView: View {
                 }
 
                 if !panelState.visibleStatusModules.isEmpty {
-                    Divider()
-                        .background(Color.primary.opacity(0.04))
-                    statusSection
+                    VStack(spacing: 5) {
+                        Divider()
+                            .background(Color.primary.opacity(0.05))
+                        statusSection
+                    }
                 }
 
-                Divider()
-                    .background(Color.primary.opacity(0.04))
-                aiSection
+                VStack(spacing: 5) {
+                    Divider()
+                        .background(Color.primary.opacity(0.05))
+                    aiSection
+                }
 
-                Divider()
-                    .background(Color.primary.opacity(0.04))
-                windowActionsSection
+                VStack(spacing: 5) {
+                    Divider()
+                        .background(Color.primary.opacity(0.05))
+                    windowActionsSection
+                }
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -270,10 +280,10 @@ extension SpillBarView {
     }
 
     private var statusSection: some View {
-        VStack(spacing: 6) {
-            sectionHeader(AppL10n.text(.status), symbolName: "waveform.path.ecg")
+        VStack(spacing: 4) {
+            sectionHeader(AppL10n.text(.status, appLanguage: settings.appLanguage), symbolName: "waveform.path.ecg")
 
-            VStack(spacing: 7) {
+            VStack(spacing: 5) {
                 ForEach(panelState.visibleStatusModules) { module in
                     statusMetricRow(for: module)
                 }
@@ -298,7 +308,7 @@ extension SpillBarView {
                     tint: status.state.panelTint
                 )
 
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(title)
                             .font(.system(size: 11.5, weight: .semibold))
@@ -323,11 +333,11 @@ extension SpillBarView {
                 Spacer(minLength: 8)
 
                 metricChart(for: module, status: status)
-                    .frame(width: 132, height: 44)
+                    .frame(width: 134, height: 38)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .frame(minHeight: 64)
+            .padding(.vertical, 5)
+            .frame(minHeight: 48)
             .scaleEffect(hoveredStatusModule == module ? 1.012 : 1.0)
             .offset(y: hoveredStatusModule == module ? -1.0 : 0)
             .background(
@@ -401,10 +411,10 @@ extension SpillBarView {
                 .fill(tint.opacity(0.14))
 
             Image(systemName: symbolName)
-                .font(.system(size: 17, weight: .bold))
+                .font(.system(size: 15, weight: .bold))
                 .symbolRenderingMode(.hierarchical)
         }
-        .frame(width: 30, height: 30)
+        .frame(width: 26, height: 26)
     }
 
 }
@@ -572,15 +582,15 @@ extension SpillBarView {
 
 extension SpillBarView {
     private var windowActionGrid: some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 14) {
             // Left Column: Directional / Sizing Positions
-            VStack(alignment: .center, spacing: 6) {
+            VStack(alignment: .center, spacing: 4) {
                 Text(AppL10n.text(.positions, appLanguage: settings.appLanguage))
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.secondary.opacity(0.8))
                     .padding(.leading, 1)
 
-                VStack(spacing: 6) {
+                VStack(spacing: 5) {
                     let positions: [[WindowActionKind]] = [
                         [.topLeft, .topHalf, .topRight],
                         [.leftHalf, .center, .rightHalf],
@@ -588,7 +598,7 @@ extension SpillBarView {
                     ]
 
                     ForEach(0..<positions.count, id: \.self) { rowIndex in
-                        HStack(spacing: 6) {
+                        HStack(spacing: 5) {
                             ForEach(positions[rowIndex], id: \.self) { kind in
                                 if let action = action(for: kind) {
                                     WindowActionButton(
@@ -607,21 +617,26 @@ extension SpillBarView {
                 }
             }
 
+            Divider()
+                .frame(height: 112)
+                .padding(.top, 18)
+                .opacity(0.55)
+
             // Right Column: State & Utilities
-            VStack(alignment: .center, spacing: 6) {
+            VStack(alignment: .center, spacing: 4) {
                 Text(AppL10n.text(.utilities, appLanguage: settings.appLanguage))
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(.secondary.opacity(0.8))
                     .padding(.leading, 1)
 
-                VStack(spacing: 6) {
+                VStack(spacing: 5) {
                     let utilities: [[WindowActionKind]] = [
                         [.maximize, .restore],
                         [.previousDisplay, .nextDisplay]
                     ]
 
                     ForEach(0..<utilities.count, id: \.self) { rowIndex in
-                        HStack(spacing: 6) {
+                        HStack(spacing: 5) {
                             ForEach(utilities[rowIndex], id: \.self) { kind in
                                 if let action = action(for: kind) {
                                     WindowActionButton(
@@ -882,7 +897,7 @@ private struct ResourceLoadChartView: View {
     }
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 3) {
+        VStack(alignment: .trailing, spacing: 1.5) {
             HStack(spacing: 5) {
                 legendDot(color: tint)
 
@@ -914,11 +929,11 @@ private struct ResourceLoadChartView: View {
 
                     Rectangle()
                         .fill(.primary.opacity(0.46))
-                        .frame(width: 1, height: 9)
+                        .frame(width: 1, height: 7)
                         .offset(x: markerX)
                 }
             }
-            .frame(height: 8)
+            .frame(height: 6)
 
             Group {
                 if barValues.isEmpty {
@@ -929,7 +944,7 @@ private struct ResourceLoadChartView: View {
                     CPUCoreBarChartView(coreValues: barValues, tint: tint)
                 }
             }
-            .frame(height: 14)
+            .frame(height: 11)
 
             HStack(spacing: 4) {
                 Text("\(primaryTitle) \(Self.percentText(normalizedPrimaryRatio))")

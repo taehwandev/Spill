@@ -25,17 +25,26 @@ private extension SpillBarAITokenSummary {
             HStack(spacing: 10) {
                 statusIconBadge(symbolName: "chart.bar.xaxis", tint: SpillStatusState.active.panelTint)
 
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 3) {
                     tokenSummaryHeader
 
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text(TokenUsageDashboardSnapshot.formatTokens(displayTotalTokens))
-                            .font(.system(size: 18, weight: .bold, design: .rounded))
+                            .font(.system(size: 17, weight: .bold, design: .rounded))
                             .monospacedDigit()
 
                         Text(AppL10n.text(.tokens, appLanguage: settings.appLanguage))
                             .font(.system(size: 10, weight: .semibold, design: .rounded))
                             .foregroundStyle(.secondary)
+
+                        Text("·")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.secondary.opacity(0.6))
+
+                        Text(settings.menuBarTokenDisplayMode.title(appLanguage: settings.appLanguage))
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
 
                     Text(tokenMeteringSubtitle(topTask: topTask, topSource: topSource, eventCount: snapshot.eventCount))
@@ -57,8 +66,8 @@ private extension SpillBarAITokenSummary {
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .frame(minHeight: 80)
+            .padding(.vertical, 6)
+            .frame(minHeight: 66)
             .frame(maxWidth: .infinity)
             .scaleEffect(isHovered ? 1.012 : 1.0)
             .offset(y: isHovered ? -1.0 : 0)
@@ -93,13 +102,6 @@ private extension SpillBarAITokenSummary {
                 .lineLimit(1)
 
             tokenSyncBadge
-
-            Text(settings.menuBarTokenDisplayMode.title(appLanguage: settings.appLanguage))
-                .font(.system(size: 10, weight: .semibold))
-                .padding(.horizontal, 6)
-                .frame(height: 19)
-                .foregroundStyle(.secondary)
-                .background(Color.primary.opacity(0.06), in: Capsule())
         }
     }
 
@@ -220,10 +222,10 @@ private extension SpillBarAITokenSummary {
                 .fill(tint.opacity(0.14))
 
             Image(systemName: symbolName)
-                .font(.system(size: 17, weight: .bold))
+                .font(.system(size: 15, weight: .bold))
                 .symbolRenderingMode(.hierarchical)
         }
-        .frame(width: 30, height: 30)
+        .frame(width: 26, height: 26)
     }
 
     private func toolColor(for toolID: String) -> Color {

@@ -9,7 +9,7 @@ struct SpillBarAISection: View {
     @State private var showsServiceStatusDashboard = false
 
     var body: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: 5) {
             aiSectionHeader
 
             SpillBarAITokenSummary(

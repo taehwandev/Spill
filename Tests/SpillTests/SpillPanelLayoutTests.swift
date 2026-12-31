@@ -130,4 +130,16 @@ final class SpillPanelLayoutTests: XCTestCase {
         XCTAssertGreaterThan(sizeWithUpdate.height, sizeWithoutUpdate.height)
         XCTAssertLessThanOrEqual(sizeWithUpdate.height, visibleFrame.height - SpillPanelMetrics.edgeInset * 2)
     }
+
+    func testContentSizerFitsDefaultFiveModuleConfigurationWithoutScrolling() {
+        let visibleFrame = NSRect(x: 0, y: 0, width: 1_440, height: 900)
+        let defaultConfigSize = SpillPanelContentSizer.preferredSize(
+            statusModuleCount: 5,
+            showsTokenMetering: true,
+            windowActionCount: 13,
+            visibleFrame: visibleFrame
+        )
+
+        XCTAssertLessThanOrEqual(defaultConfigSize.height, SpillPanelMetrics.defaultHeight)
+    }
 }

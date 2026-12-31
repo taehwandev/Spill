@@ -5,5 +5,5 @@ enum SpillPanelMetrics {
     static let defaultWidth: CGFloat = 560
     static let edgeInset: CGFloat = 14
     static let maximumWidth: CGFloat = 560
-    static let minimumSize = NSSize(width: 420, height: 420)
+    static let minimumSize = NSSize(width: 420, height: 300)
 }
