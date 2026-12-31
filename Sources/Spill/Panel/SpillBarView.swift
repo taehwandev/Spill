@@ -21,7 +21,7 @@ struct SpillBarView: View {
     }
 
     private var compactSectionSpacing: CGFloat {
-        max(5, CGFloat(settings.panelSectionSpacing) * 0.55)
+        SpillPanelContentSizer.resolvedSectionSpacing(for: settings.panelSectionSpacing)
     }
 
     var body: some View {

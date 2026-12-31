@@ -75,8 +75,9 @@ private extension GeneralPreferencesSection {
                             Text(language.title).tag(language)
                         }
                     }
+                    .pickerStyle(.menu)
                     .labelsHidden()
-                    .frame(width: 150)
+                    .fixedSize()
                 }
 
                 Text(PreferencesL10n.languageDetail(settings.appLanguage, appLanguage: language))
@@ -100,8 +101,9 @@ private extension GeneralPreferencesSection {
                             Text(theme.title(appLanguage: language)).tag(theme)
                         }
                     }
+                    .pickerStyle(.menu)
                     .labelsHidden()
-                    .frame(width: 150)
+                    .fixedSize()
                 }
 
                 Text(t(.appearanceThemeDetail))

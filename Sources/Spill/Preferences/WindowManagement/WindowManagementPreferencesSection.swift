@@ -54,8 +54,9 @@ struct WindowManagementPreferencesSection: View {
                                     Text(key.pickerTitle).tag(key)
                                 }
                             }
+                            .pickerStyle(.menu)
                             .labelsHidden()
-                            .frame(width: 74)
+                            .fixedSize()
                         }
                     }
                 }

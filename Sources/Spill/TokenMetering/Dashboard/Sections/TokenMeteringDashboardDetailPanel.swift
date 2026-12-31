@@ -22,7 +22,7 @@ extension TokenMeteringDashboardDetailPanel {
     }
 
     var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
+        ScrollView(.vertical, showsIndicators: true) {
             VStack(alignment: .leading, spacing: 14) {
                 detailPanelHeader(detailSession)
                 Divider()
@@ -31,8 +31,11 @@ extension TokenMeteringDashboardDetailPanel {
                 detailBreakdownSections(snapshot: snapshot)
                 detailDiagnosticsSection(session: session)
             }
-            .padding(.vertical, 18)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
+        .frame(maxWidth: .infinity)
         .frame(maxHeight: .infinity, alignment: .topLeading)
     }
 }

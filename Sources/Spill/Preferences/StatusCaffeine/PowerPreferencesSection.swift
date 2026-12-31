@@ -9,13 +9,22 @@ struct PowerPreferencesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker(t(.defaultDuration), selection: $settings.sleepGuardDefaultDuration) {
-                ForEach(settings.availableSleepGuardDurations) { duration in
-                    Text(AppL10n.sleepDurationTitle(duration, appLanguage: settings.appLanguage))
-                        .tag(duration)
+            HStack(alignment: .center, spacing: 12) {
+                Text(t(.defaultDuration))
+                    .font(.system(size: 13, weight: .medium))
+
+                Spacer(minLength: 8)
+
+                Picker(t(.defaultDuration), selection: $settings.sleepGuardDefaultDuration) {
+                    ForEach(settings.availableSleepGuardDurations) { duration in
+                        Text(AppL10n.sleepDurationTitle(duration, appLanguage: settings.appLanguage))
+                            .tag(duration)
+                    }
                 }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .fixedSize()
             }
-            .pickerStyle(.menu)
 
             switchRow(t(.keepDisplayAwakeDuringCaffeine), isOn: $settings.sleepGuardKeepsDisplayAwake)
 

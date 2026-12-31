@@ -1,8 +1,13 @@
 import AppKit
 
 enum SpillPanelContentSizer {
+    static let defaultSectionSpacing: Double = 14
+    static let minimumPanelSectionSpacing: Double = 6
+    static let maximumPanelSectionSpacing: Double = 24
+
     private static let verticalPadding: CGFloat = 12
-    private static let topLevelSpacing: CGFloat = 8
+    private static let minimumResolvedSectionSpacing: CGFloat = 4
+    private static let sectionSpacingStepScale: CGFloat = 0.5
     private static let dividerBlockHeight: CGFloat = 6
     private static let headerHeight: CGFloat = 28
     private static let updateBannerHeight: CGFloat = 38
@@ -19,12 +24,18 @@ enum SpillPanelContentSizer {
 }
 
 extension SpillPanelContentSizer {
+    static func resolvedSectionSpacing(for panelSectionSpacing: Double) -> CGFloat {
+        let clamped = min(max(panelSectionSpacing, minimumPanelSectionSpacing), maximumPanelSectionSpacing)
+        return minimumResolvedSectionSpacing + CGFloat(clamped - minimumPanelSectionSpacing) * sectionSpacingStepScale
+    }
+
     static func preferredSize(
         statusModuleCount: Int,
         showsTokenMetering: Bool = false,
         windowActionCount: Int,
         visibleFrame: NSRect,
-        showsUpdateBanner: Bool = false
+        showsUpdateBanner: Bool = false,
+        sectionSpacing: Double = SpillPanelContentSizer.defaultSectionSpacing
     ) -> NSSize {
         let width = preferredWidth(visibleFrame: visibleFrame)
         let showsStatusSection = statusModuleCount > 0
@@ -34,7 +45,7 @@ extension SpillPanelContentSizer {
             + (showsUpdateBanner ? 1 : 0)
             + (showsStatusSection ? 1 : 0)
             + (showsAISection ? 1 : 0)
-        let topLevelGapHeight = CGFloat(max(0, topLevelChildCount - 1)) * topLevelSpacing
+        let topLevelGapHeight = CGFloat(max(0, topLevelChildCount - 1)) * resolvedSectionSpacing(for: sectionSpacing)
         let dividerTotalHeight = CGFloat(dividerCount) * dividerBlockHeight
         let desiredHeight = verticalPadding
             + headerHeight

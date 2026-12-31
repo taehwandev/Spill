@@ -268,7 +268,6 @@ extension TokenMeteringDashboardView {
             if let selectedSession = store.snapshot.selectedSession,
                !showsDashboardPlaceholder {
                 receiverPanel(selectedSession)
-                    .padding(.vertical, 12)
                     .transition(.opacity)
             } else {
                 TokenMeteringDashboardRightRail(

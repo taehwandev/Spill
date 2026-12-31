@@ -142,4 +142,57 @@ final class SpillPanelLayoutTests: XCTestCase {
 
         XCTAssertLessThanOrEqual(defaultConfigSize.height, SpillPanelMetrics.defaultHeight)
     }
+
+    func testResolvedSectionSpacingIsStrictlyIncreasingAcrossFullSettingRange() {
+        var previous: CGFloat = -1
+        for rawSpacing in 6...24 {
+            let resolved = SpillPanelContentSizer.resolvedSectionSpacing(for: Double(rawSpacing))
+            XCTAssertGreaterThan(
+                resolved,
+                previous,
+                "panelSectionSpacing=\(rawSpacing) should produce strictly larger spacing than \(rawSpacing - 1)"
+            )
+            previous = resolved
+        }
+
+        XCTAssertEqual(
+            SpillPanelContentSizer.resolvedSectionSpacing(for: SpillPanelContentSizer.defaultSectionSpacing),
+            8,
+            accuracy: 0.001
+        )
+    }
+
+    func testContentSizerReflectsSectionSpacingAcrossFullSettingRange() {
+        let visibleFrame = NSRect(x: 0, y: 0, width: 1_440, height: 900)
+        let compactSize = SpillPanelContentSizer.preferredSize(
+            statusModuleCount: 5,
+            showsTokenMetering: true,
+            windowActionCount: 13,
+            visibleFrame: visibleFrame,
+            sectionSpacing: 6
+        )
+        let defaultSize = SpillPanelContentSizer.preferredSize(
+            statusModuleCount: 5,
+            showsTokenMetering: true,
+            windowActionCount: 13,
+            visibleFrame: visibleFrame,
+            sectionSpacing: SpillPanelContentSizer.defaultSectionSpacing
+        )
+        let spaciousSize = SpillPanelContentSizer.preferredSize(
+            statusModuleCount: 5,
+            showsTokenMetering: true,
+            windowActionCount: 13,
+            visibleFrame: visibleFrame,
+            sectionSpacing: 24
+        )
+
+        XCTAssertLessThan(compactSize.height, defaultSize.height)
+        XCTAssertLessThanOrEqual(defaultSize.height, SpillPanelMetrics.defaultHeight)
+        XCTAssertGreaterThan(spaciousSize.height, defaultSize.height)
+        let expectedDelta = (
+            SpillPanelContentSizer.resolvedSectionSpacing(for: 24)
+                - SpillPanelContentSizer.resolvedSectionSpacing(for: 6)
+        ) * 3
+        XCTAssertEqual(spaciousSize.height - compactSize.height, expectedDelta, accuracy: 1.0)
+    }
 }

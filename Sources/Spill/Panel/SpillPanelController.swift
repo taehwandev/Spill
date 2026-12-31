@@ -324,7 +324,8 @@ extension SpillPanelController {
             showsTokenMetering: true,
             windowActionCount: windowActionStore.actions.count,
             visibleFrame: visibleFrame,
-            showsUpdateBanner: updateStore.showsDashboardUpdateStatus
+            showsUpdateBanner: updateStore.showsDashboardUpdateStatus,
+            sectionSpacing: settings.panelSectionSpacing
         )
     }
 
@@ -371,6 +372,7 @@ extension SpillPanelController {
     private func observeLayoutChanges() {
         let changes: [AnyPublisher<Void, Never>] = [
             panelStore.$state.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            settings.$panelSectionSpacing.dropFirst().map { _ in () }.eraseToAnyPublisher(),
             settings.$hiddenLocalAIToolKinds.dropFirst().map { _ in () }.eraseToAnyPublisher(),
             aiStatusStore.statusCountDidChange.dropFirst().map { _ in () }.eraseToAnyPublisher(),
             cloudServiceStatusStore.objectWillChange.eraseToAnyPublisher(),

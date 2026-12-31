@@ -51,8 +51,8 @@ struct PanelStatusPreferencesSection: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 180)
                 .labelsHidden()
+                .fixedSize()
             }
 
             // Value font size slider

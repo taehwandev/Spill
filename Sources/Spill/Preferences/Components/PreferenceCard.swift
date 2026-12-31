@@ -42,6 +42,7 @@ struct PreferenceCard<Content: View>: View {
             content
         }
         .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.card, style: .continuous)
                 .fill(SpillSurfaceStyle.Surface.cardFill)

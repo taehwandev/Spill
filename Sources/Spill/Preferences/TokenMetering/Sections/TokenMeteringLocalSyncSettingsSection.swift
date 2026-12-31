@@ -38,7 +38,7 @@ struct TokenMeteringLocalSyncSettingsSection: View {
             }
             .pickerStyle(.menu)
             .labelsHidden()
-            .frame(width: 140)
+            .fixedSize()
             .accessibilityLabel(t(.usageInputScopeTitle))
         }
     }
