@@ -5,7 +5,10 @@ enum SpillPanelContentSizer {
     static let minimumPanelSectionSpacing: Double = 6
     static let maximumPanelSectionSpacing: Double = 24
 
-    private static let verticalPadding: CGFloat = 12
+    /// Outer margin of the panel content, applied to all four edges.
+    static let contentPadding: CGFloat = 14
+
+    private static let verticalPadding = contentPadding * 2
     private static let minimumResolvedSectionSpacing: CGFloat = 4
     private static let sectionSpacingStepScale: CGFloat = 0.5
     private static let dividerBlockHeight: CGFloat = 6

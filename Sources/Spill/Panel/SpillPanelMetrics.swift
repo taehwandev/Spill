@@ -1,7 +1,7 @@
 import AppKit
 
 enum SpillPanelMetrics {
-    static let defaultHeight: CGFloat = 640
+    static let defaultHeight: CGFloat = 660
     static let defaultWidth: CGFloat = 560
     static let edgeInset: CGFloat = 14
     static let maximumWidth: CGFloat = 560

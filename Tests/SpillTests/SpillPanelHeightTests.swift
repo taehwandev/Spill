@@ -44,7 +44,7 @@ final class SpillPanelHeightTests: XCTestCase {
 
         let result = try await fixture.measure(
             language: .english, moduleCount: 1, showsBanner: false,
-            hasRecords: true, spacing: 14, visibleFrame: tallScreen,
+            hasRecords: true, spacing: 14, visibleFrame: tallScreen, expectsResize: true,
             afterOpen: { settings in
                 for module in SpillStatusModule.defaultOrder {
                     settings.setStatusModule(module, enabled: true)
@@ -190,6 +190,7 @@ private final class Fixture {
         hasRecords: Bool,
         spacing: Double,
         visibleFrame: NSRect,
+        expectsResize: Bool = false,
         inspect: (NSScrollView) throws -> Void = { _ in },
         afterOpen: (SpillSettings) -> Void = { _ in }
     ) async throws -> Measurement {
@@ -220,6 +221,13 @@ private final class Fixture {
         let counter = ResizeCounter(window: panel)
         defer { counter.stop() }
         afterOpen(settings)
+        if expectsResize {
+            // A loaded machine can take longer than the settle delay below to lay out the change.
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            while counter.count == 0, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+        }
         try await Task.sleep(for: .milliseconds(60))
         let settled = panel.frame.height
         let resizeCount = counter.count

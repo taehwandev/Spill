@@ -55,8 +55,7 @@ struct SpillBarView: View {
                     windowActionsSection
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 6)
+            .padding(SpillPanelContentSizer.contentPadding)
             .frame(maxWidth: .infinity, alignment: .top)
             .onGeometryChange(for: CGFloat.self, of: \.size.height, action: contentHeightChanged)
         }
