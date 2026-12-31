@@ -3353,7 +3353,9 @@ final class TokenUsageStoreTests: XCTestCase {
         let dashboardStore = TokenUsageDashboardStore(
             usageStore: usageStore,
             loadsInitialPanelSummary: false,
-            notificationCenter: notificationCenter
+            notificationCenter: notificationCenter,
+            // A running Spill app posts real distributed changes, which would add a tracked refresh.
+            distributedNotificationCenter: NotificationCenter()
         )
         dashboardStore.refresh(trackLiveUpdates: false)
 

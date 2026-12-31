@@ -37,6 +37,7 @@ final class TokenUsageDashboardStore: ObservableObject {
 
     private let usageStore: TokenUsageStore
     private let notificationCenter: NotificationCenter
+    private let distributedNotificationCenter: NotificationCenter
     private var events: [TokenUsageEvent] = []
     private var loadedEventsDateRange: TokenUsageDashboardSnapshot.DateRange?
     private var periodFilterTotals: [TokenUsageDashboardPeriod: TokenUsageInputScopeTotals] = [:]
@@ -71,10 +72,12 @@ final class TokenUsageDashboardStore: ObservableObject {
         usageStore: TokenUsageStore,
         collectionCoordinator: AnyObject? = nil,
         loadsInitialPanelSummary: Bool = true,
-        notificationCenter: NotificationCenter = .default
+        notificationCenter: NotificationCenter = .default,
+        distributedNotificationCenter: NotificationCenter = DistributedNotificationCenter.default()
     ) {
         self.usageStore = usageStore
         self.notificationCenter = notificationCenter
+        self.distributedNotificationCenter = distributedNotificationCenter
         eventsDidChangeObserver = notificationCenter.addObserver(
             forName: TokenUsageStore.eventsDidChangeNotification,
             object: usageStore,
@@ -84,7 +87,7 @@ final class TokenUsageDashboardStore: ObservableObject {
                 self?.scheduleRefresh()
             }
         }
-        distributedEventsDidChangeObserver = DistributedNotificationCenter.default().addObserver(
+        distributedEventsDidChangeObserver = distributedNotificationCenter.addObserver(
             forName: TokenUsageStore.distributedEventsDidChangeNotification,
             object: nil,
             queue: .main
@@ -148,7 +151,7 @@ final class TokenUsageDashboardStore: ObservableObject {
             notificationCenter.removeObserver(eventsDidChangeObserver)
         }
         if let distributedEventsDidChangeObserver {
-            DistributedNotificationCenter.default().removeObserver(distributedEventsDidChangeObserver)
+            distributedNotificationCenter.removeObserver(distributedEventsDidChangeObserver)
         }
         calendarInvalidationObservers.forEach(notificationCenter.removeObserver)
         clearLiveUpdateTask?.cancel()
