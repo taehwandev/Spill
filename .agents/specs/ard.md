@@ -878,11 +878,13 @@ Dashboard calendar interaction:
   snapshot, with no pending data/scope refresh and the same store data revision.
   It checks generation before SQL and publication, checks revision again before
   publication, and falls back to the current full request when reuse is unsafe.
-- `loadDashboardDayTokenTotals` prepares one indexed range-SUM statement and
-  reuses it for each exact local day. Calendar boundaries and first/last clamps
-  preserve short/long DST days, midnight transitions, fractional offsets, and
-  half-open ranges. It materializes at most one result per populated day instead
-  of parsing every event timestamp; failed statements discard partial results.
+- `loadDashboardDayTokenTotals` reads complete UTC days from the existing
+  per-tool rollup. When a local midnight divides a UTC day, one indexed range
+  query sums the shorter interval. Subtracting its count and both totals from
+  that day's rollup yields the other interval in the same read transaction.
+  Clipped UTC days and days with multiple local boundaries use exact half-open
+  ranges. Calendar boundaries preserve DST and fractional offsets. Event counts
+  retain populated days with zero fresh tokens. Failed reads discard all results.
 - SQL snapshot eligibility includes calendar-day selection when project and
   Work Item selections are absent. Every focused aggregate uses the selected
   local day range; the period chips and heatmap keep their broader eligible-tool

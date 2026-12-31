@@ -4,6 +4,60 @@ import XCTest
 @testable import Spill
 
 final class TokenUsageCalendarDayAggregationTests: XCTestCase {
+    func testFullUTCDaysDoNotWalkTheUnderlyingEvents() throws {
+        let fixture = try TokenUsageDashboardLargeFixture(eventCount: 12_500)
+        defer { fixture.remove() }
+        let database = try fixture.usageStore.openDatabase()
+        defer { sqlite3_close(database) }
+        // A scan of the 10,000 October events cannot finish within this budget.
+        // The three daily lookups are independent of the number of events.
+        sqlite3_progress_handler(database, 5_000, { _ in 1 }, nil)
+        defer { sqlite3_progress_handler(database, 0, nil, nil) }
+        let observer = TokenUsageQueryFailureObserver()
+        let totals = fixture.usageStore.dashboardDayInputScopeTotals(
+            startingAt: try date("2026-10-01T00:00:00.000Z"),
+            endingBefore: try date("2026-10-04T00:00:00.000Z"),
+            calendar: try calendar("UTC"), database: database, failureObserver: observer
+        )
+        XCTAssertFalse(observer.didFail)
+        XCTAssertEqual(totals.count, 1)
+        XCTAssertEqual(totals.values.first, .init(includeCache: 10_000_000, freshOnly: 1_000_000))
+    }
+
+    func testSeoulRollupSplitsByLocalMidnightWithToolFilterAndUnsplitInput() throws {
+        try withStore { store in
+            _ = try store.appendEventsWithoutLoading([
+                event(0, timestamp: "2026-06-04T14:59:59.999Z"),
+                event(1, timestamp: "2026-06-04T15:00:00.000Z"),
+                event(2, timestamp: "2026-06-05T14:59:59.999Z", accounting: nil),
+                event(3, timestamp: "2026-06-05T15:00:00.000Z", output: 0, accounting: nil),
+                event(4, timestamp: "2026-06-05T17:00:00.000Z", tool: .claude),
+                event(5, timestamp: "2026-06-06T15:00:00.000Z")
+            ])
+            let totals = store.dashboardDayInputScopeTotals(
+                startingAt: try date("2026-06-04T15:00:00.000Z"),
+                endingBefore: try date("2026-06-06T15:00:00.000Z"),
+                calendar: try calendar("Asia/Seoul"), visibleTools: [.codex]
+            )
+            XCTAssertEqual(totals, ["2026-06-05": .init(includeCache: 20, freshOnly: 7),
+                                    "2026-06-06": .init(includeCache: 8, freshOnly: 0)])
+        }
+    }
+
+    func testRollupSplitsAcrossChangingMidnightOffsetsWithoutAddingEmptyDays() throws {
+        try assertTotals(
+            timestamps: ["2026-03-08T04:59:59.999Z", "2026-03-08T05:00:00.000Z",
+                         "2026-03-09T03:59:59.999Z", "2026-03-09T04:00:00.000Z",
+                         "2026-03-10T09:00:00.000Z"],
+            start: date("2026-03-08T00:00:00.000Z"), end: date("2026-03-11T00:00:00.000Z"),
+            calendar: calendar("America/New_York"),
+            expected: ["2026-03-07": .init(includeCache: 10, freshOnly: 5),
+                       "2026-03-08": .init(includeCache: 20, freshOnly: 10),
+                       "2026-03-09": .init(includeCache: 10, freshOnly: 5),
+                       "2026-03-10": .init(includeCache: 10, freshOnly: 5)]
+        )
+    }
+
     func testSpringDSTDayUsesTwentyThreeHourLocalRange() throws {
         let calendar = try self.calendar("America/New_York")
         let start = try date("2026-03-08T05:00:00.000Z")

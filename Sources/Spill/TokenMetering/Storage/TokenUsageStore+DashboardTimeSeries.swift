@@ -113,69 +113,114 @@ extension TokenUsageStore {
         failureObserver: TokenUsageQueryFailureObserver? = nil
     ) -> [String: TokenUsageInputScopeTotals] {
         guard startDate < endDate else { return [:] }
-        var sql = """
-        SELECT COUNT(*), COALESCE(SUM(total_tokens), 0),
-               COALESCE(SUM(\(Self.dashboardFreshTokenSQL)), 0)
-        FROM token_usage_events
-        WHERE created_at >= ? AND created_at < ?
-        """
-        if let toolCondition = Self.dashboardToolCondition(
-            dashboardToolsOnly: dashboardToolsOnly,
-            visibleTools: visibleTools
-        ) {
-            sql += " AND \(toolCondition)"
-        }
-
-        var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK,
-              let statement
-        else {
+        func failedRead() -> [String: TokenUsageInputScopeTotals] {
             failureObserver?.markFailure()
             return [:]
         }
-        defer { sqlite3_finalize(statement) }
+        let filter = Self.dashboardToolCondition(
+            dashboardToolsOnly: dashboardToolsOnly, visibleTools: visibleTools
+        ).map { " AND \($0)" } ?? ""
+        let rangeSQL = """
+        SELECT COUNT(*), COALESCE(SUM(total_tokens), 0),
+               COALESCE(SUM(\(Self.dashboardFreshTokenSQL)), 0)
+        FROM token_usage_events
+        WHERE created_at >= ? AND created_at < ?\(filter)
+        """
+        let daySQL = """
+        SELECT SUM(event_count), SUM(total_tokens), SUM(fresh_tokens)
+        FROM \(Self.dashboardDailyRollupTable)
+        WHERE utc_day = ?\(filter)
+        """
+        var rangeStatement: OpaquePointer?
+        var dayStatement: OpaquePointer?
+        defer {
+            sqlite3_finalize(rangeStatement)
+            sqlite3_finalize(dayStatement)
+        }
+        guard sqlite3_prepare_v2(database, rangeSQL, -1, &rangeStatement, nil) == SQLITE_OK,
+              sqlite3_prepare_v2(database, daySQL, -1, &dayStatement, nil) == SQLITE_OK,
+              let rangeStatement, let dayStatement
+        else { return failedRead() }
 
         var totals = [String: TokenUsageInputScopeTotals]()
-        var dayStart = calendar.startOfDay(for: startDate)
-        while dayStart < endDate {
-            // Calendar boundaries preserve short/long DST days and historical
-            // offsets. Clamp the first and last days to the caller's exact range.
-            guard let followingDay = calendar.date(byAdding: .day, value: 1, to: dayStart) else {
-                failureObserver?.markFailure()
-                return [:]
+        func add(_ part: CalendarTotals, at date: Date) {
+            guard part.count > 0 else { return }
+            let key = TokenUsageDashboardSnapshot.dayID(for: date, calendar: calendar)
+            let previous = totals[key, default: .zero]
+            totals[key] = TokenUsageInputScopeTotals(
+                includeCache: previous.includeCache + part.raw,
+                freshOnly: previous.freshOnly + part.fresh
+            )
+        }
+
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        var cursor = startDate
+        while cursor < endDate {
+            guard let utcDay = utc.dateInterval(of: .day, for: cursor),
+                  let localDay = calendar.dateInterval(of: .day, for: cursor),
+                  utcDay.end > cursor, localDay.end > cursor
+            else { return failedRead() }
+
+            // Only subtract within a complete UTC day containing at most one local
+            // midnight. For clipped edges or unusual transitions, read exact slices.
+            let split = localDay.end
+            let hasOneOrNoSplits = split >= utcDay.end
+                || (calendar.dateInterval(of: .day, for: split)?.end ?? split) >= utcDay.end
+            guard cursor == utcDay.start, utcDay.end <= endDate, hasOneOrNoSplits else {
+                let end = min(split, utcDay.end, endDate)
+                guard let part = CalendarTotals.read(rangeStatement, from: cursor, to: end) else { return failedRead() }
+                add(part, at: cursor)
+                cursor = end
+                continue
             }
-            let nextDayStart = calendar.startOfDay(for: followingDay)
-            guard nextDayStart > dayStart else {
-                failureObserver?.markFailure()
-                return [:]
+
+            guard let whole = CalendarTotals.read(dayStatement, from: cursor) else { return failedRead() }
+            if split >= utcDay.end || whole.count == 0 {
+                add(whole, at: cursor)
+            } else {
+                // The rollup and raw rows share the caller's read transaction.
+                // Scan just the shorter side and derive the other by subtraction.
+                let leftIsShorter = split.timeIntervalSince(cursor) <= utcDay.end.timeIntervalSince(split)
+                let start = leftIsShorter ? cursor : split
+                let end = leftIsShorter ? split : utcDay.end
+                guard let part = CalendarTotals.read(rangeStatement, from: start, to: end),
+                      part.count <= whole.count, part.raw <= whole.raw, part.fresh <= whole.fresh
+                else { return failedRead() }
+                add(part, at: start)
+                add(whole.subtracting(part), at: leftIsShorter ? split : cursor)
             }
-            let lowerBound = max(dayStart, startDate)
-            let upperBound = min(nextDayStart, endDate)
-            let startValue = ISO8601DateFormatter.tokenUsage.string(from: lowerBound)
-            let endValue = ISO8601DateFormatter.tokenUsage.string(from: upperBound)
-            guard sqlite3_bind_text(statement, 1, startValue, -1, SQLITE_TRANSIENT) == SQLITE_OK,
-                  sqlite3_bind_text(statement, 2, endValue, -1, SQLITE_TRANSIENT) == SQLITE_OK,
-                  sqlite3_step(statement) == SQLITE_ROW
-            else {
-                failureObserver?.markFailure()
-                return [:]
-            }
-            if sqlite3_column_int64(statement, 0) > 0 {
-                let dayID = TokenUsageDashboardSnapshot.dayID(for: dayStart, calendar: calendar)
-                totals[dayID] = TokenUsageInputScopeTotals(
-                    includeCache: Int(sqlite3_column_int64(statement, 1)),
-                    freshOnly: Int(sqlite3_column_int64(statement, 2))
-                )
-            }
-            guard sqlite3_step(statement) == SQLITE_DONE,
-                  sqlite3_reset(statement) == SQLITE_OK
-            else {
-                failureObserver?.markFailure()
-                return [:]
-            }
-            dayStart = nextDayStart
+            cursor = utcDay.end
         }
         return totals
+    }
+
+    private struct CalendarTotals {
+        let count: Int
+        let raw: Int
+        let fresh: Int
+
+        func subtracting(_ part: Self) -> Self {
+            Self(count: count - part.count, raw: raw - part.raw, fresh: fresh - part.fresh)
+        }
+
+        static func read(_ statement: OpaquePointer, from start: Date, to end: Date? = nil) -> Self? {
+            let stamp = ISO8601DateFormatter.tokenUsage.string(from: start)
+            let key = end == nil ? String(stamp.prefix(10)) : stamp
+            guard sqlite3_bind_text(statement, 1, key, -1, SQLITE_TRANSIENT) == SQLITE_OK else { return nil }
+            if let end {
+                let upper = ISO8601DateFormatter.tokenUsage.string(from: end)
+                guard sqlite3_bind_text(statement, 2, upper, -1, SQLITE_TRANSIENT) == SQLITE_OK else { return nil }
+            }
+            guard sqlite3_step(statement) == SQLITE_ROW else { return nil }
+            let result = Self(
+                count: Int(sqlite3_column_int64(statement, 0)),
+                raw: Int(sqlite3_column_int64(statement, 1)),
+                fresh: Int(sqlite3_column_int64(statement, 2))
+            )
+            guard sqlite3_step(statement) == SQLITE_DONE, sqlite3_reset(statement) == SQLITE_OK else { return nil }
+            return result
+        }
     }
 
     static func dashboardWhereClause(
