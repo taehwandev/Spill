@@ -16,8 +16,7 @@ final class MenuBarMetricSparklineView: NSView {
     let series: [RenderedSeries]
     let kind: MenuBarStatusSegment.Kind
     private(set) var renderCacheKey: RenderCacheKey?
-    private(set) var renderedImages = [RenderCacheKey: NSImage]()
-    private static let maximumCachedImages = 4
+    private var layerImages = MenuBarLayerImageCache<RenderCacheKey>()
 
     var scaleFactor: CGFloat {
         return window?.backingScaleFactor ?? 2.0
@@ -56,79 +55,49 @@ final class MenuBarMetricSparklineView: NSView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    /// The status bar re-renders the whole item into a replicant per display whenever any part
-    /// of it changes, so the bars and gradients are rasterized once per size/scale/appearance and
-    /// later passes only blit the bitmap. Each display's menu bar can use a different appearance,
-    /// so images are kept per appearance instead of being replaced: replicant passes that
-    /// alternate light/dark must not re-render or invalidate the view. AppKit already marks the
-    /// view for display on a real appearance change, so this view deliberately does not override
+    /// The bars and gradients are rasterized once per size/scale/appearance and handed to the
+    /// layer (see `MenuBarLayerImageCache`). AppKit already marks the view for display on a real
+    /// appearance change, so this view deliberately does not override
     /// `viewDidChangeEffectiveAppearance`; setting `needsDisplay` there fed back into another
     /// replicant pass on multi-display setups and kept the main thread redrawing continuously.
-    override func draw(_ dirtyRect: NSRect) {
-        guard bounds.width > 0, bounds.height > 0 else {
-            return
-        }
+    override var wantsUpdateLayer: Bool { MenuBarLayerContents.isPreferred }
 
-        let appearance = NSAppearance.currentDrawing()
-        let key = RenderCacheKey(
-            size: bounds.size,
-            scale: max(scaleFactor, 2.0),
-            appearanceName: appearance.name
-        )
-        renderCacheKey = key
-        if renderedImages[key] == nil {
-            if renderedImages.count >= Self.maximumCachedImages {
-                renderedImages.removeAll()
-            }
-            renderedImages[key] = renderImage(for: key, appearance: appearance)
-        }
-
-        if let renderedImage = renderedImages[key] {
-            renderedImage.draw(in: bounds)
-        } else {
-            drawContent()
-        }
+    override func updateLayer() {
+        guard let layer else { return }
+        let scale = max(scaleFactor, 2.0)
+        layer.contentsScale = scale
+        layer.contents = layerImage(scale: scale, appearance: .currentDrawing())
     }
 
-    private func renderImage(for key: RenderCacheKey, appearance: NSAppearance) -> NSImage? {
-        let pixelsWide = Int((key.size.width * key.scale).rounded(.up))
-        let pixelsHigh = Int((key.size.height * key.scale).rounded(.up))
-        guard pixelsWide > 0, pixelsHigh > 0,
-              let bitmap = NSBitmapImageRep(
-                  bitmapDataPlanes: nil,
-                  pixelsWide: pixelsWide,
-                  pixelsHigh: pixelsHigh,
-                  bitsPerSample: 8,
-                  samplesPerPixel: 4,
-                  hasAlpha: true,
-                  isPlanar: false,
-                  colorSpaceName: .deviceRGB,
-                  bytesPerRow: 0,
-                  bitsPerPixel: 0
-              ),
-              let context = Self.drawingContext(for: bitmap, pointSize: key.size)
-        else {
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsDisplay = true
+    }
+
+    func layerImage(scale: CGFloat, appearance: NSAppearance) -> CGImage? {
+        guard bounds.width > 0, bounds.height > 0 else {
             return nil
         }
 
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = context
-        appearance.performAsCurrentDrawingAppearance {
-            drawContent()
+        let key = RenderCacheKey(size: bounds.size, scale: scale, appearanceName: appearance.name)
+        renderCacheKey = key
+        return layerImages.image(for: key) {
+            MenuBarLayerImageCache<RenderCacheKey>.rasterize(
+                size: bounds.size,
+                scale: scale,
+                appearance: appearance,
+                draw: drawContent
+            )
         }
-        context.flushGraphics()
-        NSGraphicsContext.restoreGraphicsState()
-
-        let image = NSImage(size: key.size)
-        image.addRepresentation(bitmap)
-        return image
     }
 
-    /// The context takes its point-to-pixel scale from the bitmap's size when it is created, so
-    /// the size must be set first; otherwise drawing in points fills only the bottom-left quarter.
-    private static func drawingContext(for bitmap: NSBitmapImageRep, pointSize: NSSize) -> NSGraphicsContext? {
-        bitmap.size = pointSize
-        return NSGraphicsContext(bitmapImageRep: bitmap)
+    override func draw(_ dirtyRect: NSRect) {
+        guard let image = layerImage(scale: max(scaleFactor, 2.0), appearance: .currentDrawing()),
+              let context = NSGraphicsContext.current?.cgContext
+        else {
+            return
+        }
+        context.draw(image, in: bounds)
     }
 
     private func drawContent() {

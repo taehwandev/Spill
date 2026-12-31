@@ -108,6 +108,14 @@ Rules:
 - Horizontal and vertical chip owners reuse the same AppKit chart view. The view
   draws its own frame, background, guide, area fill, traces, and endpoint, but it
   must not sample system state, start timers, or decide whether a metric is enabled.
+- Every trigger animation frame makes AppKit snapshot the whole status item again
+  for each display, so menu bar text and chart views rasterize only when their
+  value, size, scale, or appearance changes and reuse one bitmap per appearance.
+  With only Retina displays they hand that bitmap to their layer
+  (`wantsUpdateLayer`), so snapshots composite it without calling `draw(_:)`.
+  With any display below 2x they draw it for each destination's scale, because
+  downsampling a 2x layer bitmap softens 1x text. Animation frame rate and status
+  refresh cadence are unchanged by this rule.
 - CPU and memory retain fixed unit scaling. Network RX/TX share a recent-peak
   scale inside the renderer so relative traffic shape remains readable without
   changing the accessible current-rate text.

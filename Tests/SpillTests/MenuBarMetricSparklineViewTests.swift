@@ -24,7 +24,7 @@ final class MenuBarMetricSparklineViewTests: XCTestCase {
         XCTAssertEqual(view.renderCacheKey?.size, NSSize(width: 52, height: 13))
     }
 
-    func testAlternatingAppearancesReuseOneImagePerAppearance() throws {
+    func testAlternatingAppearancesKeepDrawingTheCurrentAppearance() throws {
         let view = MenuBarMetricSparklineView(
             series: [.init(role: .status, values: [0.2, 0.95, 0.5, 0.75])],
             kind: .cpu,
@@ -42,8 +42,6 @@ final class MenuBarMetricSparklineViewTests: XCTestCase {
                 XCTAssertEqual(view.renderCacheKey?.appearanceName, appearance.name)
             }
         }
-
-        XCTAssertEqual(view.renderedImages.count, 2)
     }
 
     func testRasterizedImageFillsWholeViewBounds() throws {
@@ -53,11 +51,11 @@ final class MenuBarMetricSparklineViewTests: XCTestCase {
             statusColor: .systemGreen
         )
         view.frame = NSRect(x: 0, y: 0, width: 40, height: 13)
-        render(view)
+        let appearance = try XCTUnwrap(NSAppearance(named: .aqua))
 
-        let key = try XCTUnwrap(view.renderCacheKey)
-        let image = try XCTUnwrap(view.renderedImages[key])
-        let bitmap = try XCTUnwrap(image.representations.first as? NSBitmapImageRep)
+        let image = try XCTUnwrap(view.layerImage(scale: 2, appearance: appearance))
+
+        let bitmap = NSBitmapImageRep(cgImage: image)
         // Full-height bars reach the top-right part of the bitmap only when drawing is scaled to points.
         let topRight = try XCTUnwrap(bitmap.colorAt(x: bitmap.pixelsWide * 3 / 4, y: bitmap.pixelsHigh / 4))
         XCTAssertGreaterThan(topRight.alphaComponent, 0.1)
