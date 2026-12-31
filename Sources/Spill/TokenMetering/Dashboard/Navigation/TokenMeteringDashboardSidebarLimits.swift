@@ -19,7 +19,7 @@ struct TokenMeteringDashboardSidebarLimits: View {
                 isPopoverPresented = true
             } label: {
                 readings(for: group)
-                    .padding(.horizontal, 7)
+                    .padding(.horizontal, 5)
                     .padding(.vertical, 5)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(
@@ -64,9 +64,9 @@ struct TokenMeteringDashboardSidebarLimits: View {
 
         return VStack(alignment: .leading, spacing: 3) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 4) {
+                HStack(spacing: 0) {
                     valueLine(gauge, name: name, severity: severity, now: now)
-                    Spacer(minLength: 4)
+                    Spacer(minLength: 5)
                     resetText(reset)
                 }
                 VStack(alignment: .leading, spacing: 1) {

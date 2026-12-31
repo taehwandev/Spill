@@ -4,7 +4,7 @@ import SwiftUI
 struct TokenMeteringDashboardCardSurface: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .padding(14)
+            .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(
                 RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.card, style: .continuous)

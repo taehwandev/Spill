@@ -24,8 +24,11 @@ struct TokenMeteringDashboardView: View {
     @State private var aiToolVisibilityObserver: NSObjectProtocol?
     @State private var visibleAIToolsSyncTask: Task<Void, Never>?
     // Held here so the choices survive the layout change a selection causes.
-    @State private var insightsTab: TokenMeteringDashboardInsightsTab = .models
     @State private var showsAllSessions = false
+    // Window-driven layout inputs; each changes only when the window or the
+    // content above Work Items does.
+    @State private var viewportSize = CGSize.zero
+    @State private var sessionListTop: CGFloat?
     @StateObject private var limitStore: TokenUsageDashboardLimitStore
     private var limitSnapshots: [TokenUsageLimitSnapshot] { limitStore.snapshots }
     private let setupActionStore: TokenMeteringSetupActionStore
@@ -37,6 +40,11 @@ struct TokenMeteringDashboardView: View {
 
     static let sidebarWidth: CGFloat = 232
     static let inspectorWidth: CGFloat = 304
+    static let scrollContentSpace = "tokenDashboardScrollContent"
+    /// Content width from which the breakdown shows three lists side by side
+    /// and Work Items two columns.
+    static let wideContentWidth: CGFloat = 660
+    private static let contentPadding: CGFloat = 14
 
     var body: some View {
         VStack(spacing: 0) {
@@ -252,15 +260,15 @@ extension TokenMeteringDashboardView {
             language: currentLanguage,
             selectedControlAccent: selectedControlAccent
         )
-        .padding(.horizontal, 18)
-        .padding(.vertical, 9)
+        .padding(.horizontal, Self.contentPadding)
+        .padding(.vertical, 7)
     }
 }
 
 extension TokenMeteringDashboardView {
     private var analysisScroll: some View {
         ScrollView(.vertical, showsIndicators: true) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 if showsDashboardPlaceholder || hasAnyDashboardEvents {
                     heroSection
                     TokenMeteringDashboardTrendSection(
@@ -274,10 +282,18 @@ extension TokenMeteringDashboardView {
                     emptyDashboardGuide
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
+            .padding(.horizontal, Self.contentPadding)
+            .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .topLeading)
+            .coordinateSpace(.named(Self.scrollContentSpace))
         }
+        .onGeometryChange(for: CGSize.self, of: \.size) { size in
+            viewportSize = size
+        }
+    }
+
+    private var isWideContent: Bool {
+        viewportSize.width - Self.contentPadding * 2 >= Self.wideContentWidth
     }
 
     private var heroSection: some View {
@@ -289,21 +305,17 @@ extension TokenMeteringDashboardView {
         )
     }
 
-    /// Breakdown beside Work Items; while a Work Item is selected the detail
-    /// column narrows the workspace, so the two stack with Work Items first.
+    /// Breakdown above Work Items, which fill the rest of the window; while a
+    /// Work Item is selected the detail column narrows the workspace and Work
+    /// Items come first.
     @ViewBuilder
     private var lowerSection: some View {
         if store.snapshot.selectedSession == nil || showsDashboardPlaceholder {
-            HStack(alignment: .top, spacing: 14) {
-                insightsCard
-                sessionsCard
-            }
-            .fixedSize(horizontal: false, vertical: true)
+            insightsCard
+            sessionsCard
         } else {
-            VStack(alignment: .leading, spacing: 14) {
-                sessionsCard
-                insightsCard
-            }
+            sessionsCard
+            insightsCard
         }
     }
 
@@ -311,9 +323,8 @@ extension TokenMeteringDashboardView {
         TokenMeteringDashboardInsightsCard(
             store: store,
             language: currentLanguage,
-            accent: selectedControlAccent,
             showsPlaceholder: showsDashboardPlaceholder,
-            activeTab: $insightsTab
+            isWide: isWideContent
         )
     }
 
@@ -323,8 +334,25 @@ extension TokenMeteringDashboardView {
             language: currentLanguage,
             accent: selectedControlAccent,
             showsPlaceholder: showsDashboardPlaceholder,
+            columnCount: isWideContent ? 2 : 1,
+            collapsedLimit: collapsedSessionLimit,
+            listTop: $sessionListTop,
             showsAllSessions: $showsAllSessions,
             requestClear: requestClear
+        )
+    }
+
+    private var collapsedSessionLimit: Int {
+        // Stacked first, Work Items must not push the breakdown away, but the
+        // selected row has to stay listed however far down it was picked.
+        if let selectedID = store.selectedSessionID,
+           let index = store.snapshot.sessions.firstIndex(where: { $0.id == selectedID }) {
+            return max(TokenMeteringDashboardSessionsCard.minimumSessionLimit, index + 1)
+        }
+        return TokenMeteringDashboardSessionsCard.collapsedLimit(
+            viewportHeight: viewportSize.height,
+            listTop: sessionListTop,
+            columns: isWideContent ? 2 : 1
         )
     }
 

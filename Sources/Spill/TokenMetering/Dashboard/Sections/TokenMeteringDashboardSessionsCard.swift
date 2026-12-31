@@ -1,20 +1,43 @@
 import SwiftUI
 
-/// Work Items beside the breakdown: folder filter, rows that open the detail
-/// column, and the rest of the list behind a toggle.
+/// Work Items under the breakdown: folder filter, rows that open the detail
+/// column, and the rest of the list behind a toggle. The collapsed list is as
+/// long as the window has room for.
 struct TokenMeteringDashboardSessionsCard: View {
-    static let collapsedSessionLimit = 5
+    static let minimumSessionLimit = 5
+    static let rowHeight: CGFloat = 40
+    static let rowSpacing: CGFloat = 4
+    /// What follows the list down to the bottom of the scroll content: the gap
+    /// and "Show all" control, then the card and content bottom padding.
+    static let trailingHeight: CGFloat = 8 + 24 + 12 + 10
+
+    /// Collapsed row count: whole grid rows that fit between the list's top
+    /// and the bottom of the window, never fewer than the minimum. Both inputs
+    /// are independent of the list's own length, so measuring cannot loop.
+    static func collapsedLimit(viewportHeight: CGFloat, listTop: CGFloat?, columns: Int) -> Int {
+        let minimumRows = (minimumSessionLimit + columns - 1) / columns
+        guard let listTop else {
+            return minimumRows * columns
+        }
+        let available = viewportHeight - listTop - trailingHeight + rowSpacing
+        let fittingRows = Int((available / (rowHeight + rowSpacing)).rounded(.down))
+        return max(minimumRows, fittingRows) * columns
+    }
 
     @ObservedObject var store: TokenUsageDashboardStore
     let language: TokenMeteringLanguage
     let accent: Color
     let showsPlaceholder: Bool
+    let columnCount: Int
+    let collapsedLimit: Int
+    /// The list's top edge in the scroll content, for the fitting count above.
+    @Binding var listTop: CGFloat?
     @Binding var showsAllSessions: Bool
     let requestClear: (TokenUsageClearScope) -> Void
     @State private var hoveredSessionID: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             header
 
             if showsPlaceholder {
@@ -55,15 +78,23 @@ struct TokenMeteringDashboardSessionsCard: View {
         let allSessions = store.snapshot.sessions
         let visibleSessions = showsAllSessions
             ? allSessions
-            : Array(allSessions.prefix(Self.collapsedSessionLimit))
+            : Array(allSessions.prefix(collapsedLimit))
 
-        LazyVStack(spacing: 4) {
+        LazyVGrid(
+            columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columnCount),
+            spacing: Self.rowSpacing
+        ) {
             ForEach(visibleSessions) { session in
                 sessionRow(session)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { geometry in
+            geometry.frame(in: .named(TokenMeteringDashboardView.scrollContentSpace)).minY.rounded()
+        } action: { top in
+            listTop = top
+        }
 
-        if allSessions.count > Self.collapsedSessionLimit {
+        if allSessions.count > collapsedLimit {
             showAllSessionsToggle(totalCount: allSessions.count)
         }
     }
@@ -167,7 +198,7 @@ private extension TokenMeteringDashboardSessionsCard {
         } label: {
             sessionRowLabel(session, isSelected: isSelected, isLiveUpdated: isLiveUpdated)
                 .padding(.horizontal, 9)
-                .padding(.vertical, 6)
+                .frame(height: Self.rowHeight)
                 .background(
                     RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.control, style: .continuous)
                         .fill(

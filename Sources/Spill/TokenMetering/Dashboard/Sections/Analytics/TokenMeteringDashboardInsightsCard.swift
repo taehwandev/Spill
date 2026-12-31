@@ -1,165 +1,216 @@
 import SwiftUI
 
-/// One switchable surface for models, work types, work steps, and raw input
-/// accounting, with work label coverage underneath.
+/// The breakdown, all open at once: models, work types, and work steps as
+/// ranked lists, then raw input accounting beside work label coverage.
 struct TokenMeteringDashboardInsightsCard: View {
     @ObservedObject var store: TokenUsageDashboardStore
     let language: TokenMeteringLanguage
-    let accent: Color
     let showsPlaceholder: Bool
-    @Binding var activeTab: TokenMeteringDashboardInsightsTab
+    /// Three lists side by side when the workspace has room; otherwise the
+    /// two work lists share a row and models take their own.
+    let isWide: Bool
+
+    static let spacing: CGFloat = 10
+    static let coverageWidth: CGFloat = 200
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) {
-                    title
-                    Spacer(minLength: 6)
-                    tabPicker
+        VStack(alignment: .leading, spacing: Self.spacing) {
+            if isWide {
+                row {
+                    modelsCard
+                    tasksCard
+                    stagesCard
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    title
-                    tabPicker
+            } else {
+                row {
+                    tasksCard
+                    stagesCard
                 }
+                modelsCard.fixedSize(horizontal: false, vertical: true)
             }
+            row {
+                accountingCard
+                coverageCard.frame(width: Self.coverageWidth)
+            }
+        }
+    }
 
+    /// Cards in one row share the height of the longest one.
+    private func row<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        HStack(alignment: .top, spacing: Self.spacing, content: content)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var modelsCard: some View {
+        listCard(
+            title: .breakdownModels,
+            help: .modelBreakdown,
+            info: (.modelInfoTitle, .modelInfoDetail),
+            rows: store.snapshot.modelRows,
+            empty: .noModelData,
+            idPrefix: "model"
+        )
+    }
+
+    private var tasksCard: some View {
+        listCard(
+            title: .breakdownTasks,
+            help: .workflowBreakdownSubtitle,
+            info: (.workflowInfoTitle, .workflowInfoDetail),
+            rows: store.snapshot.taskRows,
+            empty: .noWorkflowData,
+            idPrefix: "task_chart"
+        )
+    }
+
+    private var stagesCard: some View {
+        listCard(
+            title: .breakdownStages,
+            help: .stageBreakdownSubtitle,
+            info: (.stageInfoTitle, .stageInfoDetail),
+            rows: store.snapshot.stageRows,
+            empty: .noStageData,
+            idPrefix: "stage_chart"
+        )
+    }
+
+    private func listCard(
+        title: TokenMeteringTextKey,
+        help: TokenMeteringTextKey,
+        info: (title: TokenMeteringTextKey, detail: TokenMeteringTextKey),
+        rows: [TokenUsageDashboardBarRow],
+        empty: TokenMeteringTextKey,
+        idPrefix: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header(title, help: help, info: info)
             if showsPlaceholder {
                 TokenMeteringDashboardCompactLoadingRows()
             } else {
-                activeRows
-                    .id(activeTab)
-            }
-
-            Spacer(minLength: 0)
-
-            if !showsPlaceholder {
-                Divider().background(Color.primary.opacity(0.05))
-                coverageFooter
+                TokenMeteringDashboardDistributionRows(
+                    rows: rows,
+                    emptyTitle: t(empty),
+                    idPrefix: idPrefix,
+                    language: language,
+                    marker: store.liveUpdateMarker,
+                    isLiveUpdated: { store.isLiveUpdated($0) }
+                )
             }
         }
         .modifier(TokenMeteringDashboardCardSurface())
     }
 
-    private var title: some View {
-        HStack(spacing: 4) {
-            Text(t(.breakdownTitle))
-                .font(.system(size: 13, weight: .bold))
-                .lineLimit(1)
-                .fixedSize()
-                .accessibilityAddTraits(.isHeader)
-            TokenMeteringInfoButton(title: t(infoKeys.title), detail: t(infoKeys.detail))
-        }
-    }
+    private var accountingCard: some View {
+        let rows = store.snapshot.inputAccounting.rows.filter { $0.ratio > 0 }
+        let columnCount = max(1, min(rows.count, isWide ? 4 : 2))
 
-    private var tabPicker: some View {
-        HStack(spacing: 2) {
-            ForEach(TokenMeteringDashboardInsightsTab.allCases) { tab in
-                let isSelected = activeTab == tab
-                Button {
-                    activeTab = tab
-                } label: {
-                    Text(t(tabKey(tab)))
-                        .font(.system(size: 10, weight: isSelected ? .bold : .medium))
-                        .foregroundStyle(isSelected ? .primary : .secondary)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .padding(.horizontal, 7)
-                        .frame(height: 24)
-                        .background(
-                            Color.primary.opacity(isSelected ? 0.10 : 0),
-                            in: RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.badge, style: .continuous)
-                        )
-                        .contentShape(Rectangle())
+        return VStack(alignment: .leading, spacing: 8) {
+            header(
+                .breakdownAccounting,
+                help: .inputAccountingSubtitle,
+                info: (.inputAccountingInfoTitle, .inputAccountingInfoDetail)
+            )
+            if showsPlaceholder {
+                TokenMeteringDashboardCompactLoadingRows()
+            } else if rows.isEmpty {
+                emptyLine(.noInputAccountingData)
+            } else {
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .topLeading), count: columnCount),
+                    alignment: .leading,
+                    spacing: 8
+                ) {
+                    ForEach(rows) { accountingEntry($0) }
                 }
-                .buttonStyle(.plain)
-                .help(t(tabHelpKey(tab)))
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .padding(2)
-        .background(
-            Color.primary.opacity(0.035),
-            in: RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.control, style: .continuous)
-        )
+        .modifier(TokenMeteringDashboardCardSurface())
     }
 
-    private var activeRows: some View {
-        let content = rowsContent
-        return TokenMeteringDashboardDistributionRows(
-            rows: content.rows,
-            emptyTitle: t(content.empty),
-            idPrefix: content.idPrefix,
-            language: language,
-            marker: store.liveUpdateMarker,
-            isLiveUpdated: { store.isLiveUpdated($0) }
-        )
-    }
+    private func accountingEntry(_ row: TokenUsageDashboardBarRow) -> some View {
+        let isLiveUpdated = store.isLiveUpdated("input_accounting:\(row.id)")
 
-    private var rowsContent: (rows: [TokenUsageDashboardBarRow], empty: TokenMeteringTextKey, idPrefix: String) {
-        switch activeTab {
-        case .models:
-            return (store.snapshot.modelRows, .noModelData, "model")
-        case .tasks:
-            return (store.snapshot.taskRows, .noWorkflowData, "task_chart")
-        case .stages:
-            return (store.snapshot.stageRows, .noStageData, "stage_chart")
-        case .accounting:
-            return (store.snapshot.inputAccounting.rows, .noInputAccountingData, "input_accounting")
-        }
-    }
-
-    private var coverageFooter: some View {
-        HStack(spacing: 12) {
-            if store.snapshot.workflowUsage.rows.isEmpty {
-                Text(t(.noWorkflowUsageData))
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 4) {
+                TokenMeteringLiveUpdateDot(isActive: isLiveUpdated, marker: store.liveUpdateMarker)
+                Text(row.title)
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
-            ForEach(store.snapshot.workflowUsage.rows) { row in
-                HStack(spacing: 4) {
-                    TokenMeteringLiveUpdateDot(
-                        isActive: store.isLiveUpdated("workflow_usage:\(row.id)"),
-                        marker: store.liveUpdateMarker
-                    )
-                    Text(row.title)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    Text(row.value)
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                }
+            Text(row.value)
+                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                 .lineLimit(1)
-                .accessibilityElement(children: .combine)
+                .contentTransition(.numericText())
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.primary.opacity(0.055))
+                    Capsule()
+                        .fill(Color.primary.opacity(0.32))
+                        .frame(width: max(4, geometry.size.width * CGFloat(max(0, min(1, row.ratio)))))
+                }
             }
+            .frame(height: 4)
+        }
+        .help("\(row.title) \(row.value)")
+        .accessibilityElement(children: .combine)
+    }
+
+    private var coverageCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header(
+                .workflowUsage,
+                help: .workflowUsage,
+                info: (.workflowUsageInfoTitle, .workflowUsageInfoDetail)
+            )
+            if showsPlaceholder {
+                TokenMeteringDashboardCompactLoadingRows()
+            } else if store.snapshot.workflowUsage.rows.isEmpty {
+                emptyLine(.noWorkflowUsageData)
+            } else {
+                ForEach(store.snapshot.workflowUsage.rows) { row in
+                    HStack(spacing: 4) {
+                        TokenMeteringLiveUpdateDot(
+                            isActive: store.isLiveUpdated("workflow_usage:\(row.id)"),
+                            marker: store.liveUpdateMarker
+                        )
+                        Text(row.title)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 4)
+                        Text(row.value)
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                    }
+                    .lineLimit(1)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .modifier(TokenMeteringDashboardCardSurface())
+    }
+
+    private func header(
+        _ title: TokenMeteringTextKey,
+        help: TokenMeteringTextKey,
+        info: (title: TokenMeteringTextKey, detail: TokenMeteringTextKey)
+    ) -> some View {
+        HStack(spacing: 4) {
+            Text(t(title))
+                .font(.system(size: 12.5, weight: .bold))
+                .lineLimit(1)
+                .help(t(help))
+                .accessibilityAddTraits(.isHeader)
+            TokenMeteringInfoButton(title: t(info.title), detail: t(info.detail))
             Spacer(minLength: 0)
-            TokenMeteringInfoButton(title: t(.workflowUsageInfoTitle), detail: t(.workflowUsageInfoDetail))
         }
     }
 
-    private var infoKeys: (title: TokenMeteringTextKey, detail: TokenMeteringTextKey) {
-        switch activeTab {
-        case .models: return (.modelInfoTitle, .modelInfoDetail)
-        case .tasks: return (.workflowInfoTitle, .workflowInfoDetail)
-        case .stages: return (.stageInfoTitle, .stageInfoDetail)
-        case .accounting: return (.inputAccountingInfoTitle, .inputAccountingInfoDetail)
-        }
-    }
-
-    private func tabKey(_ tab: TokenMeteringDashboardInsightsTab) -> TokenMeteringTextKey {
-        switch tab {
-        case .models: return .breakdownTabModels
-        case .tasks: return .breakdownTabTasks
-        case .stages: return .breakdownTabStages
-        case .accounting: return .breakdownTabAccounting
-        }
-    }
-
-    private func tabHelpKey(_ tab: TokenMeteringDashboardInsightsTab) -> TokenMeteringTextKey {
-        switch tab {
-        case .models: return .modelBreakdown
-        case .tasks: return .workflowBreakdownSubtitle
-        case .stages: return .stageBreakdownSubtitle
-        case .accounting: return .inputAccountingSubtitle
-        }
+    private func emptyLine(_ key: TokenMeteringTextKey) -> some View {
+        Text(t(key))
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func t(_ key: TokenMeteringTextKey) -> String {

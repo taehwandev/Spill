@@ -20,14 +20,29 @@ final class UIPolishReadabilityAndDashboardTests: XCTestCase {
         XCTAssertTrue(source.contains("Color.primary.opacity(0.76)"))
     }
 
-    func testSessionsCardProvidesExpandAndCollapseBeyondFiveItems() throws {
-        XCTAssertEqual(TokenMeteringDashboardSessionsCard.collapsedSessionLimit, 5)
+    func testSessionsCardFillsTheWindowButNeverShowsFewerThanFiveItems() {
+        func limit(height: CGFloat, top: CGFloat?, columns: Int) -> Int {
+            TokenMeteringDashboardSessionsCard.collapsedLimit(
+                viewportHeight: height, listTop: top, columns: columns
+            )
+        }
+        XCTAssertEqual(limit(height: 500, top: nil, columns: 1), 5)
+        XCTAssertEqual(limit(height: 500, top: nil, columns: 2), 6)
+        XCTAssertEqual(limit(height: 500, top: 480, columns: 1), 5)
+        XCTAssertEqual(limit(height: 500, top: 480, columns: 2), 6)
+        // 54pt follow the list; each row takes 40pt plus a 4pt gap.
+        XCTAssertEqual(limit(height: 900, top: 500, columns: 1), 7)
+        XCTAssertEqual(limit(height: 900, top: 500, columns: 2), 14)
+        XCTAssertGreaterThan(limit(height: 1200, top: 500, columns: 2), 14)
+    }
+
+    func testSessionsCardProvidesExpandAndCollapse() throws {
         let source = try readSource("Sources/Spill/TokenMetering/Dashboard/Sections/TokenMeteringDashboardSessionsCard.swift")
         XCTAssertTrue(source.contains("showsAllSessions"))
         XCTAssertTrue(source.contains("showAllSessionsToggle"))
         XCTAssertTrue(source.contains("TokenMeteringL10n.showAllRows("))
         XCTAssertTrue(source.contains("t(.showFewerRows)"))
-        XCTAssertTrue(source.contains(".prefix(Self.collapsedSessionLimit)"))
+        XCTAssertTrue(source.contains(".prefix(collapsedLimit)"))
     }
 
     func testShowAllAndShowFewerLocalizationsExistInAllThreeLanguages() {

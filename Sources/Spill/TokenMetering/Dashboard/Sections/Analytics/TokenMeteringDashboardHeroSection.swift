@@ -15,7 +15,7 @@ struct TokenMeteringDashboardHeroSection: View {
         let rawInput = store.snapshot.inputAccounting.rawInputTokens
         let allTokens = Double(max(1, store.snapshot.totalTokens))
 
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 7) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .bottom, spacing: 16) {
                     totalBlock(total).fixedSize()

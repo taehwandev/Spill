@@ -36,8 +36,8 @@ final class TokenMeteringDashboardSidebarLayoutTests: XCTestCase {
 
     func testSidebarCopyExistsInAllLanguages() {
         let keys: [TokenMeteringTextKey] = [
-            .dashboardToolsSection, .allToolsCombined, .topModel, .labelCoverageShort, .breakdownTitle,
-            .breakdownTabModels, .breakdownTabTasks, .breakdownTabStages, .breakdownTabAccounting,
+            .dashboardToolsSection, .allToolsCombined, .topModel, .labelCoverageShort,
+            .breakdownModels, .breakdownTasks, .breakdownStages, .breakdownAccounting, .workflowUsage,
             .agentDiagnostics, .agentIdle, .setupBadgeConfigured, .setupBadgeNeeded, .previousPeriod,
             .nextPeriod, .localActivityIdle
         ]

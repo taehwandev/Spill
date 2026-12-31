@@ -87,11 +87,10 @@ enum TokenMeteringTextKey: String {
     case allToolsCombined
     case topModel
     case labelCoverageShort
-    case breakdownTitle
-    case breakdownTabModels
-    case breakdownTabTasks
-    case breakdownTabStages
-    case breakdownTabAccounting
+    case breakdownModels
+    case breakdownTasks
+    case breakdownStages
+    case breakdownAccounting
     case agentDiagnostics
     case agentIdle
     case setupBadgeConfigured

@@ -2124,6 +2124,11 @@ Decision: the standalone dashboard uses a sidebar (period total, tools, limits,
 local utilities), a main workspace (period controls, headline, trend, breakdown,
 Work Items), and a detail column that exists only during a Work Item selection.
 
+The breakdown sections are all expanded and stack above Work Items. The view
+measures only the scroll viewport size and the Work Items list top (both
+independent of the list length) to pick column counts and the collapsed Work
+Item count; no store read, timer, or setting is involved.
+
 Data flow is unchanged. `TokenMeteringDashboardView` keeps the lifecycle owners
 (limit change notification, panel-summary publisher, settings observers, AI tool
 visibility observer) and passes existing stores to presentation-only sections.

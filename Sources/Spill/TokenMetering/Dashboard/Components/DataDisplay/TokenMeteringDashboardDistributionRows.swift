@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// Ranked rows. The first `collapsedRowLimit` answer "what dominated"; the
-/// long tail stays one click away. A row mixing several tools splits its bar
+/// Ranked rows. The leading rows answer "what dominated"; the long tail stays
+/// one click away. A tool-split row is taller, so fewer of them fill the same
+/// height and neighboring breakdown cards stay close in length. A row mixing several tools splits its bar
 /// by tool; otherwise the bar stays neutral.
 struct TokenMeteringDashboardDistributionRows: View {
-    static let collapsedRowLimit = 5
+    static let collapsedRowLimit = 8
+    static let collapsedSplitRowLimit = 5
 
     let rows: [TokenUsageDashboardBarRow]
     let emptyTitle: String
@@ -20,15 +22,16 @@ struct TokenMeteringDashboardDistributionRows: View {
         if allRows.isEmpty {
             TokenMeteringDashboardEmptyMessage(title: emptyTitle, detail: t(.waitingForEvents))
         } else {
-            let visibleRows = showsAllRows ? allRows : Array(allRows.prefix(Self.collapsedRowLimit))
             // Split by tool only when the list actually mixes tools.
             let showsToolSplit = Set(allRows.flatMap { $0.toolShares.map(\.tool) }).count > 1
+            let limit = showsToolSplit ? Self.collapsedSplitRowLimit : Self.collapsedRowLimit
+            let visibleRows = showsAllRows ? allRows : Array(allRows.prefix(limit))
 
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(visibleRows.enumerated()), id: \.element.id) { index, row in
                     rowView(row, isLeader: index == 0, showsToolSplit: showsToolSplit)
                 }
-                if allRows.count > Self.collapsedRowLimit {
+                if allRows.count > limit {
                     showAllRowsToggle(totalCount: allRows.count)
                 }
             }

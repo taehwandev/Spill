@@ -44,7 +44,7 @@ struct TokenMeteringDashboardSidebarToolItem: View {
                 tint: tint
             )
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 8)
         .padding(.vertical, 8)
         .background(
             RoundedRectangle(cornerRadius: SpillSurfaceStyle.Radius.control, style: .continuous)

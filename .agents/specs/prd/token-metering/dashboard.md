@@ -115,16 +115,19 @@
   visible AI tool, and the local utilities (local activity, Agent Connection
   Status, Setup). The main workspace pins the period controls and date picker,
   then scrolls: the headline usage with its period comparison and input/output
-  split, the trend (multi-day scopes only), and the breakdown card beside Work
-  Items. A detail column (304pt) exists only while a Work Item is selected; the
-  breakdown card then stacks below Work Items.
+  split, the trend (multi-day scopes only), the breakdown, and Work Items across
+  the full width. A detail column (304pt) exists only while a Work Item is
+  selected; the breakdown then stacks below Work Items.
 - The headline names exactly what it counts: the selected Work Item, otherwise
   the selected tool (or all tools combined) with any selected folder, plus the
   period or chosen day. The sidebar total stays the combined total of the period
   or day when a tool, folder, or Work Item is selected. A selected Work Item
   shows no period comparison.
-- The breakdown card switches between Models, Work Type, Work Step, and raw
-  input accounting, and its footer carries workflow label coverage. The most
+- The breakdown is never hidden behind tabs: Models, Work Type, Work Step, raw
+  input accounting, and workflow label coverage are all visible at once, each
+  with its own information control. With room, the three ranked lists sit side
+  by side; in the narrowed workspace Work Type and Work Step share a row above
+  Models. Input accounting and label coverage share the row underneath. The most
   used model in the headline area is titled as such, not as a model breakdown.
 - Limits live inside each AI tool card, not in a separate section, so they stay
   visible while the analysis scrolls. Up to three readings are spelled out with
@@ -136,9 +139,13 @@
 - The sidebar scrolls when the tool cards and limits exceed the window height;
   utilities stay pinned at its foot. In the period controls, period totals drop
   first when space is short, then the "Aggregation period" label.
-- Breakdown lists show their top five rows and Work Items their first five, and
-  expand the rest in place with a "Show all" control. Share badges are neutral;
-  color stays reserved for tool identity and series.
+- Breakdown lists show their top eight rows, or top five when rows are split by
+  tool. Work Items show as many whole rows as the window has room for, never
+  fewer than five, in two columns when the workspace is wide. Both expand the
+  rest in place with a "Show all" control. A selected Work Item stays listed.
+  Share badges are neutral; color stays reserved for tool identity and series.
+- A sidebar limit reading is one line when its name, remaining value, and reset
+  time fit, and wraps without dropping information when they do not.
 - Trend bars are keyboard-focusable buttons. Hovering or selecting a bar shows
   that bucket's totals in the trend header; axis labels thin out instead of
   overlapping.
