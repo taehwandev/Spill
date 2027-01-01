@@ -228,9 +228,11 @@
   or changed store revision must refresh the latest scope instead of restoring
   older analytics. Superseded month clicks must be discarded before SQL work
   and before publication.
-- Selecting a calendar day without a folder or Work Item selection uses SQL
-  aggregates for that exact local day, avoiding raw event hydration even when
-  one day contains most of the history. Day selection retains the existing
+- Selecting a period, calendar day, tool, folder, or Work Item uses database
+  aggregates, avoiding raw event hydration even when the selection contains
+  most of the history. Memory after clearing a folder or Work Item returns to
+  the level of the view it was selected from, and clearing a Work Item shows
+  that view at once while its data is unchanged. Day selection retains the existing
   period, tool eligibility, input-scope, comparison, and navigation semantics.
 - Calendar heatmaps retain raw-positive days in Fresh-only mode even when the
   exact fresh total is zero. Local day boundaries include DST transitions and

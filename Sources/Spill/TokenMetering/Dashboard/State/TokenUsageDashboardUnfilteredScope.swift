@@ -25,10 +25,12 @@ struct TokenUsageDashboardUnfilteredScope {
     private let key: Key
     private let builtAt: Date
 
-    /// Nil for scopes the SQL snapshot path cannot answer, or when no data revision
-    /// was captured, so those builds never become reusable.
+    /// Nil when no data revision was captured, or when only a Work Item is selected
+    /// (the unfiltered half then shows that Work Item), so those never become reusable.
     init?(request: TokenUsageDashboardBuildRequest, dataRevision: UInt64?) {
-        guard let dataRevision, request.selectedProjectID == nil, request.selectedSessionID == nil else {
+        guard let dataRevision,
+              request.selectedSessionID == nil || request.selectedTool != nil || request.selectedProjectID != nil
+        else {
             return nil
         }
         key = Key(

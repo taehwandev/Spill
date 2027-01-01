@@ -25,16 +25,20 @@ extension TokenUsageStore {
         endingBefore endDate: Date? = nil,
         dashboardToolsOnly: Bool,
         visibleTools: Set<TokenUsageAITool>? = nil,
+        drilldown: TokenUsageDashboardDrilldown = .none,
         calendar: Calendar,
         database: OpaquePointer,
         failureObserver: TokenUsageQueryFailureObserver? = nil
     ) -> [TokenUsageDashboardTrendSourceRow] {
-        let whereClause = Self.dashboardWhereClause(
+        var whereClause = Self.dashboardWhereClause(
             startingAt: startDate,
             endingBefore: endDate,
             dashboardToolsOnly: dashboardToolsOnly,
             visibleTools: visibleTools
         )
+        for condition in drilldown.conditions {
+            whereClause += whereClause.isEmpty ? "WHERE \(condition.sql)" : " AND \(condition.sql)"
+        }
         let sliceGrouping = Self.isSingleDashboardCalendarDay(
             startingAt: startDate, endingBefore: endDate, calendar: calendar
         ) ? "" : ", \(Self.dashboardQuarterHourSliceSQL)"
@@ -53,6 +57,11 @@ extension TokenUsageStore {
         }
         defer { sqlite3_finalize(statement) }
         Self.bindDashboardDateRange(startingAt: startDate, endingBefore: endDate, statement: statement)
+        var bindIndex: Int32 = startDate != nil && endDate != nil ? 3 : 1
+        for condition in drilldown.conditions {
+            sqlite3_bind_text(statement, bindIndex, condition.value, -1, SQLITE_TRANSIENT)
+            bindIndex += 1
+        }
 
         var rows = [TokenUsageDashboardTrendSourceRow]()
         var stepResult = sqlite3_step(statement)
@@ -106,6 +115,7 @@ extension TokenUsageStore {
         endingBefore endDate: Date? = nil,
         dashboardToolsOnly: Bool = true,
         visibleTools: Set<TokenUsageAITool>? = nil,
+        drilldown: TokenUsageDashboardDrilldown = .none,
         calendar: Calendar = .autoupdatingCurrent,
         database: OpaquePointer? = nil,
         failureObserver: TokenUsageQueryFailureObserver? = nil
@@ -116,6 +126,7 @@ extension TokenUsageStore {
                 endingBefore: endDate,
                 dashboardToolsOnly: dashboardToolsOnly,
                 visibleTools: visibleTools,
+                drilldown: drilldown,
                 calendar: calendar,
                 database: database,
                 failureObserver: failureObserver

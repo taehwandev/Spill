@@ -56,6 +56,10 @@ final class TokenUsageDashboardStore: ObservableObject {
     private var isRefreshingCalendarOnly = false
     private var appliedSnapshotDataRevision: UInt64?
     private var appliedUnfilteredScope: TokenUsageDashboardUnfilteredScope?
+    /// The published selection without its Work Item focus. Its Work Item rows are the
+    /// same array the screen already holds, so keeping it costs no second copy.
+    private var workItemBase: TokenUsageDashboardWorkItemBase?
+    private var workItemBaseKey: TokenUsageDashboardSnapshotCache.Key?
     /// Latches on the first external full-refresh request and never resets. A
     /// transient first SQL failure restores `loadState` to `.idle` so the
     /// refresh button can retry, but the dashboard surface that asked is still
@@ -247,10 +251,11 @@ extension TokenUsageDashboardStore {
             hasRebuiltSnapshot || (previousEvents.isEmpty && panelSummary.eventCount == 0)
         )
         let request = snapshotBuildRequest()
-        let requestDataRevision = reusesLoadedEvents ? nil : usageStore.dashboardDataRevision
+        let readDataRevision = usageStore.dashboardDataRevision
+        let requestDataRevision = reusesLoadedEvents ? nil : readDataRevision
         let unfilteredScope = TokenUsageDashboardUnfilteredScope(request: request, dataRevision: requestDataRevision)
         let reusableUnfiltered: TokenUsageDashboardSnapshot? = {
-            guard request.selectedTool != nil, let unfilteredScope,
+            guard request.selectedTool != nil || request.selectedProjectID != nil, let unfilteredScope,
                   appliedUnfilteredScope?.admitsReuse(for: unfilteredScope) == true
             else { return nil }
             return unfilteredSnapshot
@@ -281,13 +286,11 @@ extension TokenUsageDashboardStore {
             let dateBounds: TokenUsageDashboardDateBounds
             let inputScope: TokenUsageInputScope
             let builtFromSQL: Bool
-            // canBuildSnapshotFromSQL inspects only project/session selection, so it is safe to
-            // gate on the raw request here before availableDateBounds are known: the SQL build derives
-            // its own bounds-filled buildRequest internally. Taking the SQL path means dateBounds, the
-            // period chips, the panel summary, and both snapshot halves are all read on one shared
-            // transaction, so none of them can reflect a different DB commit point than the snapshot
-            // body -- the events-based else-branch keeps its own separate-connection pre-reads.
-            if !usesPreviewDataSource, Self.canBuildSnapshotFromSQL(for: request) {
+            let nextWorkItemBase: TokenUsageDashboardSnapshotPair?
+            // The SQL build reads dateBounds, the period chips, the panel summary, and both
+            // snapshot halves on one shared transaction, so none of them can reflect a different
+            // DB commit point than the snapshot body. Only the onboarding preview builds from events.
+            if !usesPreviewDataSource {
                 guard let sqlResult = Self.buildSnapshotOutputFromSQL(
                     usageStore: usageStore,
                     request: request,
@@ -309,6 +312,7 @@ extension TokenUsageDashboardStore {
                 dateBounds = sqlResult.dateBounds
                 inputScope = request.inputScope
                 builtFromSQL = true
+                nextWorkItemBase = sqlResult.workItemBase
             } else {
                 let resolvedPeriodFilterTotals = cachedPeriodFilterTotals.isEmpty
                     ? Self.loadPeriodFilterTotals(from: usageStore, for: request)
@@ -355,6 +359,7 @@ extension TokenUsageDashboardStore {
                 dateBounds = loadedDateBounds
                 inputScope = buildRequest.inputScope
                 builtFromSQL = false
+                nextWorkItemBase = nil
             }
 
             DispatchQueue.main.async { [weak self] in
@@ -386,7 +391,10 @@ extension TokenUsageDashboardStore {
                     snapshotContext: snapshotOutput.context,
                     snapshotContextKey: snapshotOutput.contextKey,
                     dataRevision: requestDataRevision,
-                    unfilteredScope: builtFromSQL ? unfilteredScope : nil
+                    unfilteredScope: builtFromSQL ? unfilteredScope : nil,
+                    workItemBase: nextWorkItemBase.map {
+                        TokenUsageDashboardWorkItemBase(pair: $0, dataRevision: readDataRevision)
+                    }
                 )
             }
         }
@@ -607,6 +615,15 @@ extension TokenUsageDashboardStore {
         let cachedContextKey = cachedSnapshotContextKey
         let usageStore = usageStore
         let snapshotBuildGate = snapshotBuildGate
+        let readDataRevision = usageStore.dashboardDataRevision
+        let unfilteredScope = TokenUsageDashboardUnfilteredScope(request: request, dataRevision: readDataRevision)
+        let reusableUnfiltered: TokenUsageDashboardSnapshot? = {
+            guard request.selectedTool != nil || request.selectedProjectID != nil, let unfilteredScope,
+                  appliedUnfilteredScope?.admitsReuse(for: unfilteredScope) == true
+            else { return nil }
+            return unfilteredSnapshot
+        }()
+        let currentBase = currentWorkItemBase(for: request)
 
         isRefreshing = true
 
@@ -615,17 +632,40 @@ extension TokenUsageDashboardStore {
                 return
             }
 
-            // currentEvents can be empty here even when real data exists: the previous refresh
-            // may have taken the SQL-only path (canBuildSnapshotFromSQL), which never populates
-            // `events` at all. Route the same way rather than "rebuilding" from an array that was
-            // never loaded. canBuildSnapshotFromSQL depends only on project/session, so gating
-            // on the raw request is equivalent to gating on the bounds-filled buildRequest.
             let snapshotOutput: TokenUsageDashboardSnapshotBuildOutput
             let appliedLoadedEvents: [TokenUsageEvent]
             let appliedLoadedEventsDateRange: TokenUsageDashboardSnapshot.DateRange?
             let dateBounds: TokenUsageDashboardDateBounds
             let inputScope: TokenUsageInputScope
-            if Self.canBuildSnapshotFromSQL(for: request) {
+            let nextWorkItemBase: TokenUsageDashboardSnapshotPair?
+            if !usesPreviewDataSource, let currentBase, let sessionID = request.selectedSessionID,
+               currentBase.filtered.sessions.contains(where: { $0.id == sessionID }) {
+                guard let focused = Self.focusingWorkItem(
+                    sessionID, in: currentBase.filtered, usageStore: usageStore, request: request
+                ) else {
+                    DispatchQueue.main.async { [weak self] in
+                        self?.restoreStateAfterFailedSQLBuild(generation: generation, resetLoadState: false)
+                    }
+                    return
+                }
+                let isWholeSelection = request.selectedTool == nil && focused.selectedProjectID == nil
+                snapshotOutput = TokenUsageDashboardSnapshotBuildOutput(
+                    snapshotPair: TokenUsageDashboardSnapshotPair(
+                        filtered: focused,
+                        unfiltered: isWholeSelection ? focused : currentBase.unfiltered,
+                        calendarMonthStart: currentBase.calendarMonthStart
+                    ),
+                    context: TokenUsageDashboardSnapshotBuildContext(
+                        events: [], showAdvancedTools: request.showAdvancedTools, calendar: request.calendar
+                    ),
+                    contextKey: TokenUsageDashboardContextCacheKey(events: [], request: request)
+                )
+                appliedLoadedEvents = []
+                appliedLoadedEventsDateRange = nil
+                dateBounds = Self.loadDateBounds(from: usageStore, for: request)
+                inputScope = request.inputScope
+                nextWorkItemBase = currentBase
+            } else if !usesPreviewDataSource {
                 // The SQL build reads its own dateBounds on the shared transaction; this path adds
                 // no period-total or panel-summary query, exactly as before (it publishes
                 // periodFilterTotals: nil / panelSummary: nil below).
@@ -634,7 +674,8 @@ extension TokenUsageDashboardStore {
                     request: request,
                     loadsPeriodFilterTotals: false,
                     cachedPeriodFilterTotals: [:],
-                    loadsPanelSummary: false
+                    loadsPanelSummary: false,
+                    reusableUnfiltered: reusableUnfiltered
                 ) else {
                     // This path set only isRefreshing (never loadState), so restore only that.
                     DispatchQueue.main.async { [weak self] in
@@ -647,6 +688,7 @@ extension TokenUsageDashboardStore {
                 appliedLoadedEventsDateRange = nil
                 dateBounds = sqlResult.dateBounds
                 inputScope = request.inputScope
+                nextWorkItemBase = sqlResult.workItemBase
             } else {
                 let loadedDateBounds = Self.loadDateBounds(from: usageStore, for: request)
                 let buildRequest = request.replacingAvailableDateBounds(loadedDateBounds)
@@ -685,6 +727,7 @@ extension TokenUsageDashboardStore {
                 appliedLoadedEventsDateRange = loadedEventScope.cacheCoverageDateRange
                 dateBounds = loadedDateBounds
                 inputScope = buildRequest.inputScope
+                nextWorkItemBase = nil
             }
 
             DispatchQueue.main.async { [weak self] in
@@ -706,7 +749,11 @@ extension TokenUsageDashboardStore {
                     panelSummary: nil,
                     availableDateBounds: dateBounds,
                     snapshotContext: snapshotOutput.context,
-                    snapshotContextKey: snapshotOutput.contextKey
+                    snapshotContextKey: snapshotOutput.contextKey,
+                    unfilteredScope: usesPreviewDataSource ? nil : unfilteredScope,
+                    workItemBase: nextWorkItemBase.map {
+                        TokenUsageDashboardWorkItemBase(pair: $0, dataRevision: readDataRevision)
+                    }
                 )
             }
         }
@@ -730,7 +777,8 @@ extension TokenUsageDashboardStore {
         snapshotContext nextSnapshotContext: TokenUsageDashboardSnapshotBuildContext? = nil,
         snapshotContextKey nextSnapshotContextKey: TokenUsageDashboardContextCacheKey? = nil,
         dataRevision: UInt64? = nil,
-        unfilteredScope: TokenUsageDashboardUnfilteredScope? = nil
+        unfilteredScope: TokenUsageDashboardUnfilteredScope? = nil,
+        workItemBase nextWorkItemBase: TokenUsageDashboardWorkItemBase? = nil
     ) {
         events = loadedEvents
         if let dataRevision { appliedSnapshotDataRevision = dataRevision }
@@ -797,6 +845,12 @@ extension TokenUsageDashboardStore {
         hasRebuiltSnapshot = true
         isRefreshingCalendarOnly = false
         recordAppliedScope(request: request, pair: snapshotPair)
+        workItemBase = nextWorkItemBase
+        workItemBaseKey = nextWorkItemBase.map { base in
+            TokenUsageDashboardSnapshotCache.Key(
+                scope: selectionScope, request: request, calendarMonthStart: base.pair.calendarMonthStart
+            )
+        }
         schedulePendingDataRefresh()
     }
 }
@@ -1255,6 +1309,10 @@ extension TokenUsageDashboardStore {
 
     func clearWorkItemSelection() {
         selectedSessionID = nil
+        // A build still running may carry the focus or newer data, so it is replaced too.
+        if showWorkItemBase(), !isRefreshing {
+            return
+        }
         rebuildSnapshotFromCurrentEventsAsync()
     }
 
@@ -1267,7 +1325,7 @@ extension TokenUsageDashboardStore {
             updated[workItemID] = trimmed
         }
         SpillSettings.shared.tokenUsageLocalAliases = updated
-        rebuildSnapshot()
+        rebuildSnapshotFromCurrentEventsAsync()
     }
 }
 
@@ -1378,8 +1436,8 @@ extension TokenUsageDashboardStore {
         if appliedSelectionScope != scope {
             appliedSelectionScope = scope
         }
-        // Only the SQL-built views are cached: folder and Work Item views also own the loaded events.
-        guard !isOnboardingPreviewEnabled, Self.canBuildSnapshotFromSQL(for: request) else { return }
+        // Work Item views are not cached: they are narrowed from the view without the focus.
+        guard !isOnboardingPreviewEnabled, request.selectedSessionID == nil else { return }
         snapshotCache.store(.init(
             key: .init(scope: scope, request: request, calendarMonthStart: pair.calendarMonthStart),
             pair: pair,
@@ -1402,6 +1460,27 @@ extension TokenUsageDashboardStore {
         snapshot = entry.pair.filtered
         unfilteredSnapshot = entry.pair.unfiltered
         appliedSelectionScope = key.scope
+    }
+
+    private func currentWorkItemBase(for request: TokenUsageDashboardBuildRequest) -> TokenUsageDashboardSnapshotPair? {
+        guard let workItemBase, let workItemBaseKey,
+              workItemBase.dataRevision == usageStore.dashboardDataRevision,
+              workItemBaseKey == TokenUsageDashboardSnapshotCache.Key(
+                  scope: selectionScope, request: request, calendarMonthStart: calendarMonthStart
+              )
+        else { return nil }
+        return workItemBase.pair
+    }
+
+    private func showWorkItemBase() -> Bool {
+        guard !isOnboardingPreviewEnabled, let pair = currentWorkItemBase(for: snapshotBuildRequest()) else {
+            return false
+        }
+        events = []
+        loadedEventsDateRange = nil
+        snapshot = pair.filtered
+        unfilteredSnapshot = pair.unfiltered
+        return true
     }
 
     func clearPreview(for scope: TokenUsageClearScope) -> TokenUsageClearPreview {
@@ -1434,6 +1513,7 @@ extension TokenUsageDashboardStore {
             liveUpdateMarker = .empty
             isOnboardingPreviewEnabled = false
             snapshotCache.removeAll()
+            workItemBase = nil
             if selectedSessionID != nil,
                snapshot.selectedSession == nil || scope.id.contains(selectedSessionID ?? "") {
                 selectedSessionID = nil
@@ -1451,8 +1531,7 @@ extension TokenUsageDashboardStore {
         var calendar = Calendar.autoupdatingCurrent
         calendar.firstWeekday = 1
         // Deliberately a fresh, complete load rather than the cached `events` property, which
-        // can be empty even with real data present -- the SQL-only refresh path
-        // (canBuildSnapshotFromSQL) never populates it.
+        // can be empty even with real data present -- the SQL refresh path never populates it.
         let allEvents = usageStore.loadEvents()
         // Narrow to the tools the screen counts: hidden tools are never deleted from here.
         let request = snapshotBuildRequest()
@@ -1551,6 +1630,7 @@ extension TokenUsageDashboardStore {
         let snapshotBuildGate = snapshotBuildGate
         let previousSnapshot = snapshot
         let previousUnfilteredSnapshot = unfilteredSnapshot
+        let currentBase = workItemBase
         let usageStore = usageStore
         let currentEvents = events
         let currentLoadedEventsDateRange = loadedEventsDateRange
@@ -1585,6 +1665,17 @@ extension TokenUsageDashboardStore {
                 unfiltered: previousUnfilteredSnapshot.replacingCalendarMonth(month, dayTotals: totals, request: request),
                 calendarMonthStart: month
             )
+            let nextBase = currentBase.flatMap { base -> TokenUsageDashboardWorkItemBase? in
+                guard base.dataRevision == dataRevision else { return nil }
+                return TokenUsageDashboardWorkItemBase(
+                    pair: TokenUsageDashboardSnapshotPair(
+                        filtered: base.pair.filtered.replacingCalendarMonth(month, dayTotals: totals, request: request),
+                        unfiltered: base.pair.unfiltered.replacingCalendarMonth(month, dayTotals: totals, request: request),
+                        calendarMonthStart: month
+                    ),
+                    dataRevision: dataRevision
+                )
+            }
 
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.snapshotBuildGate.isCurrent(generation) else {
@@ -1605,7 +1696,8 @@ extension TokenUsageDashboardStore {
                     previousUnfilteredSnapshot: previousUnfilteredSnapshot,
                     loadedEventsDateRange: currentLoadedEventsDateRange,
                     periodFilterTotals: nil,
-                    panelSummary: nil
+                    panelSummary: nil,
+                    workItemBase: nextBase
                 )
             }
         }

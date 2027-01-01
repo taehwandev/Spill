@@ -48,8 +48,11 @@ final class TokenUsageDashboardUnfilteredReuseTests: XCTestCase {
         XCTAssertFalse(admits(Self.request(now: now, inputScope: .freshOnly)))
         XCTAssertFalse(admits(Self.request(now: now, offset: 1)))
         XCTAssertNil(TokenUsageDashboardUnfilteredScope(request: base, dataRevision: nil))
+        // The unfiltered half depends on neither the folder nor the tool.
+        XCTAssertTrue(admits(Self.request(now: now, project: "project-a")))
+        // With only a Work Item selected that half shows the Work Item, so it is not reusable.
         XCTAssertNil(TokenUsageDashboardUnfilteredScope(
-            request: Self.request(now: now, project: "project-a"), dataRevision: 7
+            request: Self.request(now: now, session: "work-a"), dataRevision: 7
         ))
     }
 
@@ -59,12 +62,13 @@ final class TokenUsageDashboardUnfilteredReuseTests: XCTestCase {
         period: TokenUsageDashboardPeriod = .all,
         day: String? = nil,
         project: String? = nil,
+        session: String? = nil,
         offset: Int = 0,
         inputScope: TokenUsageInputScope = .includeCache
     ) -> TokenUsageDashboardBuildRequest {
         TokenUsageDashboardBuildRequest(
             selectedTool: tool, selectedPeriod: period, selectedCalendarDayID: day,
-            selectedProjectID: project, selectedSessionID: nil, language: .english,
+            selectedProjectID: project, selectedSessionID: session, language: .english,
             localAliases: [:], showAdvancedTools: false, visibleAITools: nil, now: now,
             proposedCalendarMonthStart: nil, calendar: Calendar(identifier: .gregorian),
             periodOffset: offset, inputScope: inputScope, availableDateBounds: .empty

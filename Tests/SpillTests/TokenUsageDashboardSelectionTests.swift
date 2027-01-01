@@ -198,6 +198,48 @@ final class TokenUsageDashboardSelectionTests: XCTestCase {
         XCTAssertEqual(store.snapshot.eventCount, 1)
     }
 
+    func testFolderAndWorkItemSelectionsNarrowAndRestoreTheView() async throws {
+        let usageStore = makeStore()
+        try usageStore.replaceEvents([
+            Self.event("span_first", date: Date(), project: "project_a", tokens: 100),
+            Self.event("span_second", date: Date(), project: "project_a", task: .debugging, tokens: 200),
+            Self.event("span_other", date: Date(), project: "project_b", tokens: 400)
+        ])
+        let store = makeDashboard(usageStore)
+        store.setSelectedPeriod(.all)
+        try await waitUntilLoaded(store)
+
+        store.setSelectedProjectID("project_a")
+        try await waitUntilLoaded(store)
+        XCTAssertEqual(store.snapshot.totalTokens, 300)
+        XCTAssertEqual(store.unfilteredSnapshot.eventCount, 3)
+        XCTAssertTrue(store.unfilteredSnapshot.sessions.isEmpty)
+
+        let folderView = store.snapshot
+        let workItem = try XCTUnwrap(folderView.sessions.first { $0.value == "200" })
+        store.selectSession(workItem.id)
+        try await waitUntilLoaded(store)
+        XCTAssertEqual(store.snapshot.totalTokens, 200)
+        XCTAssertEqual(store.snapshot.selectedSession, workItem)
+        XCTAssertEqual(store.snapshot.sessions, folderView.sessions)
+
+        // Clearing shows the folder again at once.
+        store.clearWorkItemSelection()
+        XCTAssertFalse(store.isDashboardRefreshInProgress)
+        XCTAssertEqual(store.snapshot, folderView)
+
+        // New records invalidate what the focus was narrowed from.
+        store.selectSession(workItem.id)
+        try await waitUntilLoaded(store)
+        try usageStore.replaceEvents(usageStore.loadEvents() + [
+            Self.event("span_third", date: Date(), project: "project_a", task: .debugging, tokens: 50)
+        ])
+        store.clearWorkItemSelection()
+        try await waitUntilLoaded(store)
+        XCTAssertEqual(store.snapshot.totalTokens, 350)
+        XCTAssertNil(store.snapshot.selectedSession)
+    }
+
     func testRapidSelectionChangesEndOnTheLastSelection() async throws {
         let fixture = try TokenUsageDashboardLargeFixture(eventCount: 20_000)
         defer { fixture.remove() }

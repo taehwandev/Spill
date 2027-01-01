@@ -720,9 +720,21 @@ Rules:
   transaction; it does not rewrite the remaining history.
 - Work Item rows of the SQL path are accumulated while source rows are read, so
   the intermediate source-row array is not held. The folder filter bar builds
-  its buttons lazily: a long history holds thousands of folders. Folder and Work
-  Item selections still use the event-based path, which loads the selected
-  period's events into memory.
+  its buttons lazily: a long history holds thousands of folders.
+- Folder and Work Item views are built from the same database aggregates; no
+  selection outside the onboarding preview loads stored events to draw the
+  screen. A folder narrows the aggregate, Work Item rows, tool totals and trend
+  queries by `project_id`. A Work Item is one folder, Work Type, Work Step and
+  local day: it narrows the already built view of its selection, reading only
+  that folder's rows and that day's range, so selecting or clearing it does not
+  aggregate the whole range again. The view without the focus is kept for the
+  current data revision and shares its Work Item rows with the screen.
+- The unfiltered half of a folder view carries no Work Item rows. Folder views
+  join the bounded snapshot cache; Work Item views do not. A folder view has no
+  previous-period comparison, as its events load never covered that window.
+- The events path remains for the onboarding preview, synchronous rebuilds and
+  the delete preview. Database-built views publish no event-derived live-update
+  ids; changed rows are highlighted from snapshot differences.
 - Runtime importers preserve pricing-relevant token accounting separately from
   the strict usage event JSON. The strict event schema remains limited to raw
   `input_tokens`, `output_tokens`, `total_tokens`, and `token_breakdown`.
@@ -910,8 +922,8 @@ Dashboard calendar interaction:
   Clipped UTC days and days with multiple local boundaries use exact half-open
   ranges. Calendar boundaries preserve DST and fractional offsets. Event counts
   retain populated days with zero fresh tokens. Failed reads discard all results.
-- SQL snapshot eligibility includes calendar-day selection when project and
-  Work Item selections are absent. Every focused aggregate uses the selected
+- SQL snapshots cover every selection, including calendar days with folder or
+  Work Item selections. Every focused aggregate uses the selected
   local day range; the period chips and heatmap keep their broader eligible-tool
   scope. Day selection disables period navigation/comparison, preserves its
   localized title/selection, and scopes freshness timestamps to the day.

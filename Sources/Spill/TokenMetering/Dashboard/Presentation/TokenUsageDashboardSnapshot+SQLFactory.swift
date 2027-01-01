@@ -1,14 +1,12 @@
 import Foundation
 
 /// Builds the full TokenUsageDashboardSnapshot from SQL aggregate queries instead of a raw
-/// events array, for the common case: no project/session drill-down selected. Both
-/// .includeCache and .freshOnly inputScope are SQL-eligible. This is what lets the "All time"
-/// dashboard view avoid loading and holding every stored event in memory just to answer
-/// aggregate totals.
+/// events array, including folder and Work Item selections, so no dashboard view has to load
+/// and hold the stored events just to answer aggregate totals.
 ///
-/// Every field here mirrors TokenMeteringPresentationModel's private init exactly for this same
-/// unfiltered case; TokenUsageDashboardStore is responsible for falling back to the existing
-/// events-based init(context:...) whenever a project/session is selected.
+/// Every field here mirrors TokenMeteringPresentationModel's private init over the events the
+/// dashboard would have loaded for the same request; the events-based path remains for the
+/// onboarding preview and synchronous rebuilds.
 ///
 /// A nil return always means "could not read right now" -- the shared connection failed to open,
 /// or any one statement in the batch failed to prepare or step (see TokenUsageQueryFailureObserver).
@@ -21,6 +19,8 @@ extension TokenUsageDashboardSnapshot {
         selectedTool: TokenUsageAITool? = nil,
         selectedPeriod: TokenUsageDashboardPeriod = .all,
         selectedCalendarDayID: String? = nil,
+        selectedProjectID: String? = nil,
+        selectedSessionID: String? = nil,
         inputScope: TokenUsageInputScope = .includeCache,
         language: TokenMeteringLanguage = .current(),
         localAliases: [String: String] = [:],
@@ -32,6 +32,7 @@ extension TokenUsageDashboardSnapshot {
         calendar: Calendar = .autoupdatingCurrent,
         locale: Locale = .autoupdatingCurrent,
         timeZone: TimeZone = .autoupdatingCurrent,
+        includesSessions: Bool = true,
         preloadedPeriodFilterTotals: [TokenUsageDashboardPeriod: TokenUsageInputScopeTotals]? = nil,
         database: OpaquePointer? = nil
     ) -> TokenUsageDashboardSnapshot? {
@@ -104,36 +105,56 @@ extension TokenUsageDashboardSnapshot {
             database: database,
             failureObserver: failureObserver
         )
-        let focused = aggregate.focusedTotals()
-        let eventCount = focused.eventCount
-        let totalTokens = focused.totalTokens
-        let inputTokens = focused.inputTokens
-        let outputTokens = focused.outputTokens
-        // Mirrors the original init's capturedUsageTokens: raw totalTokens for .includeCache,
-        // the exact fresh (output + uncached input) sum for .freshOnly. Used as the denominator
-        // for tool/model/task/stage rows -- unlike the totalTokens KPI, which always stays raw.
-        let usageTokensTotal = inputScope == .includeCache ? totalTokens : focused.exactFreshTotalTokens
+        // The folder list comes from the whole selection; a folder without records in it
+        // is not selectable, matching the events path.
+        let projectTotals = aggregate.projectTotals()
+        let projectID = selectedProjectID.flatMap { projectTotals[$0] == nil ? nil : $0 }
+        let folderAggregate = aggregate.narrowed(to: TokenUsageDashboardDrilldown(projectID: projectID))
 
-        let kpis = [
-            TokenUsageDashboardKPI(
-                id: "total",
-                title: TokenMeteringL10n.text(.totalTokens, language: language),
-                value: formatTokens(totalTokens),
-                detail: TokenMeteringL10n.localEventsDetail(eventCount: eventCount, language: language)
-            ),
-            TokenUsageDashboardKPI(
-                id: "input",
-                title: TokenMeteringL10n.text(.input, language: language),
-                value: formatTokens(inputTokens),
-                detail: percentageDetail(value: inputTokens, total: totalTokens, language: language)
-            ),
-            TokenUsageDashboardKPI(
-                id: "output",
-                title: TokenMeteringL10n.text(.output, language: language),
-                value: formatTokens(outputTokens),
-                detail: percentageDetail(value: outputTokens, total: totalTokens, language: language)
+        // Work Items follow the folder but not the Work Item selected among them.
+        var sessions: [TokenUsageDashboardSessionRow] = []
+        if includesSessions || selectedSessionID != nil {
+            var sessionAccumulator = TokenUsageDashboardSessionAccumulator()
+            usageStore.forEachSessionSourceRow(
+                startingAt: requestRange.start,
+                endingBefore: requestRange.end,
+                dashboardToolsOnly: dashboardToolsOnly,
+                visibleTools: effectiveVisibleTools,
+                projectID: projectID,
+                calendar: calendar,
+                database: database,
+                failureObserver: failureObserver
+            ) { sessionAccumulator.add($0) }
+            sessions = sessionAccumulator.rows(
+                inputScope: inputScope,
+                language: language,
+                localAliases: localAliases,
+                calendar: calendar,
+                now: now,
+                locale: locale,
+                timeZone: timeZone
             )
-        ]
+        }
+
+        let sections = focusedSections(
+            aggregate: folderAggregate,
+            drilldown: TokenUsageDashboardDrilldown(projectID: projectID),
+            range: requestRange,
+            usageStore: usageStore,
+            selectedPeriod: selectedPeriod,
+            periodOffset: periodOffset,
+            inputScope: inputScope,
+            language: language,
+            dashboardToolsOnly: dashboardToolsOnly,
+            visibleTools: visibleTools,
+            effectiveVisibleTools: effectiveVisibleTools,
+            now: now,
+            calendar: calendar,
+            locale: locale,
+            timeZone: timeZone,
+            database: database,
+            failureObserver: failureObserver
+        )
 
         let periodFilters = TokenUsageDashboardPeriod.allCases.map { period -> TokenUsageDashboardPeriodFilter in
             let capturedPeriodTotal = periodFilterTotals[period]?.total(for: inputScope) ?? 0
@@ -153,14 +174,15 @@ extension TokenUsageDashboardSnapshot {
         let toolTotals: [TokenUsageAITool: Int]
         let toolFilterScopeEventCount: Int
         if selectedDashboardTool == nil {
-            toolTotals = aggregate.toolTotals().mapValues { $0.total(for: inputScope) }
-            toolFilterScopeEventCount = eventCount
+            toolTotals = folderAggregate.toolTotals().mapValues { $0.total(for: inputScope) }
+            toolFilterScopeEventCount = folderAggregate.focusedTotals().eventCount
         } else {
             let toolScope = usageStore.loadDashboardToolScope(
                 startingAt: requestRange.start,
                 endingBefore: requestRange.end,
                 dashboardToolsOnly: dashboardToolsOnly,
                 visibleTools: visibleTools,
+                projectID: projectID,
                 database: database,
                 failureObserver: failureObserver
             )
@@ -176,166 +198,17 @@ extension TokenUsageDashboardSnapshot {
             language: language
         )
 
-        let projectTotals = aggregate.projectTotals()
         let projectFilters = Self.projectFiltersFromTotals(
             projectTotals,
-            selectedProjectID: nil,
+            selectedProjectID: projectID,
             inputScope: inputScope,
             language: language
         )
 
-        let inputAccountingSQL = aggregate.inputAccountingByTool()
-        var accountingTotals = [TokenUsageInputAccountingCategory: Int]()
-        var accountingToolTotals = [TokenUsageInputAccountingCategory: [TokenUsageAITool: Int]]()
-        for (tool, categories) in inputAccountingSQL {
-            for (key, value) in categories {
-                guard let category = TokenUsageInputAccountingCategory(rawValue: key) else { continue }
-                accountingTotals[category, default: 0] += value
-                accountingToolTotals[category, default: [:]][tool, default: 0] += value
-            }
-        }
-        let inputAccountingRows = TokenUsageDashboardRowBuilder.rows(
-            candidates: TokenUsageInputAccountingCategory.allCases,
-            totalTokens: inputTokens,
-            tokens: { accountingTotals[$0, default: 0] },
-            id: { $0.rawValue },
-            label: { $0.label(language: language) },
-            toolTokens: { accountingToolTotals[$0, default: [:]] }
-        )
-        let inputAccounting = TokenUsageDashboardInputAccounting(
-            rows: inputAccountingRows,
-            rawInputTokens: inputTokens,
-            exactFreshInputTokens: accountingTotals[.uncachedInput, default: 0]
-        )
-
-        // Unlike toolFilters' totals (deliberately unfiltered by selectedTool), toolRows must
-        // reflect the fully-focused scope -- selectedTool narrowing included -- matching the
-        // original init's visibleCapturedToolTokens, which is built from focusedEvents.
-        let toolRowTotals = effectiveVisibleTools == visibleTools
-            ? toolTotals
-            : aggregate.toolTotals().mapValues { $0.total(for: inputScope) }
-        let toolRows = TokenUsageDashboardRowBuilder.rows(
-            tokenValues: toolRowTotals.filter { tool, _ in visibleTools?.contains(tool) ?? true },
-            totalTokens: usageTokensTotal,
-            id: { $0.rawValue },
-            label: { $0.compactDashboardLabel(language: language) }
-        )
-
-        let modelTotalsSQL = aggregate.modelTotals().mapValues { $0.total(for: inputScope) }
-        let modelRows = TokenUsageDashboardRowBuilder.rows(
-            tokenValues: modelTotalsSQL,
-            totalTokens: usageTokensTotal,
-            id: { $0 },
-            label: { modelLabel($0, language: language) }
-        )
-
-        let taskTotalsSQL = aggregate.totalsByTool(key: \.taskType)
-        let taskToolTotals = toolSplitTotals(taskTotalsSQL, inputScope: inputScope) {
-            TokenUsageTaskType(rawValue: $0) ?? .uncategorized
-        }
-        let taskRows = TokenUsageDashboardRowBuilder.rows(
-            tokenValues: taskToolTotals.mapValues { $0.values.reduce(0, +) },
-            totalTokens: usageTokensTotal,
-            id: { $0.rawValue },
-            label: { $0.dashboardLabel(language: language) },
-            toolTokens: { taskToolTotals[$0, default: [:]] }
-        )
-
-        let stageTotalsSQL = aggregate.totalsByTool(key: \.stage)
-        let stageToolTotals = toolSplitTotals(stageTotalsSQL, inputScope: inputScope) {
-            TokenUsageStage(rawValue: $0) ?? .summarize
-        }
-        let stageRows = TokenUsageDashboardRowBuilder.rows(
-            tokenValues: stageToolTotals.mapValues { $0.values.reduce(0, +) },
-            totalTokens: usageTokensTotal,
-            id: { $0.rawValue },
-            label: { $0.dashboardLabel(language: language) },
-            toolTokens: { stageToolTotals[$0, default: [:]] }
-        )
-
-        let sourceTotalsSQL = aggregate.sourceTotals()
-        var sourceTotals = [TokenUsageSource: Int]()
-        for (key, value) in sourceTotalsSQL {
-            guard let source = TokenUsageSource(rawValue: key) else { continue }
-            sourceTotals[source] = value
-        }
-        let sourceRows = TokenUsageDashboardRowBuilder.rows(
-            tokenValues: sourceTotals,
-            totalTokens: totalTokens,
-            id: { $0.rawValue },
-            label: { $0.label(language: language) }
-        )
-
-        let workflowUsage: TokenUsageDashboardWorkflowUsage
-        if eventCount == 0 {
-            workflowUsage = TokenUsageDashboardWorkflowUsage(rows: [])
-        } else {
-            let workRatio = chartRatio(tokens: focused.assistedEventCount, totalTokens: eventCount)
-            let tokenRatio = chartRatio(tokens: focused.assistedTotalTokens, totalTokens: totalTokens)
-            workflowUsage = TokenUsageDashboardWorkflowUsage(rows: [
-                TokenUsageDashboardBarRow(
-                    id: "work",
-                    title: TokenMeteringL10n.text(.workflowAssistedWork, language: language),
-                    value: formatPercentage(workRatio * 100.0),
-                    ratio: workRatio
-                ),
-                TokenUsageDashboardBarRow(
-                    id: "tokens",
-                    title: TokenMeteringL10n.text(.workflowAssistedTokens, language: language),
-                    value: formatPercentage(tokenRatio * 100.0),
-                    ratio: tokenRatio
-                )
-            ])
-        }
-
-        var sessionAccumulator = TokenUsageDashboardSessionAccumulator()
-        usageStore.forEachSessionSourceRow(
-            startingAt: requestRange.start,
-            endingBefore: requestRange.end,
-            dashboardToolsOnly: dashboardToolsOnly,
-            visibleTools: effectiveVisibleTools,
-            calendar: calendar,
-            database: database,
-            failureObserver: failureObserver
-        ) { sessionAccumulator.add($0) }
-        let sessions = sessionAccumulator.rows(
-            inputScope: inputScope,
-            language: language,
-            localAliases: localAliases,
-            calendar: calendar,
-            now: now,
-            locale: locale,
-            timeZone: timeZone
-        )
-
-        // Bounded to requestRange, matching what focusedEvents (period-filtered) would contain
-        // in the original: an unbounded fetch would let out-of-window rows (e.g. an old month
-        // while viewing "7 days") leak into the per-bucket max() used for chart ratios, even
-        // though those rows are never actually rendered as a bucket.
-        let trendRows = usageStore.trendSourceRows(
-            startingAt: requestRange.start,
-            endingBefore: requestRange.end,
-            dashboardToolsOnly: dashboardToolsOnly,
-            visibleTools: effectiveVisibleTools,
-            calendar: calendar,
-            database: database,
-            failureObserver: failureObserver
-        )
-        let trendBuckets = TokenUsageDashboardTrendBucketBuilder.buckets(
-            sourceRows: trendRows,
-            selectedPeriod: selectedPeriod,
-            language: language,
-            now: now,
-            periodOffset: periodOffset,
-            calendar: calendar,
-            locale: locale,
-            timeZone: timeZone,
-            inputScope: inputScope,
-            visibleTools: visibleTools
-        )
-
         let comparisonTotalTokens: Int?
-        if selectedDayID != nil || periodOffset != 0 {
+        // A folder view has no comparison: its events load covered only the
+        // current period, and a whole-tool previous total would not compare like with like.
+        if selectedDayID != nil || periodOffset != 0 || projectID != nil {
             comparisonTotalTokens = nil
         } else {
             comparisonTotalTokens = Self.comparisonTotal(
@@ -388,9 +261,11 @@ extension TokenUsageDashboardSnapshot {
             rawDayTokenTotals: calendarDayInputScopeTotals.mapValues(\.includeCache)
         )
 
+        // A navigated folder view reports only what its own window holds.
+        let boundsLastUpdated = selectedDayID != nil || (periodOffset != 0 && projectID != nil)
         let lastUpdated = usageStore.lastUpdatedByTool(
-            startingAt: selectedDayID == nil ? nil : requestRange.start,
-            endingBefore: selectedDayID == nil ? nil : requestRange.end,
+            startingAt: boundsLastUpdated ? requestRange.start : nil,
+            endingBefore: boundsLastUpdated ? requestRange.end : nil,
             dashboardToolsOnly: dashboardToolsOnly,
             visibleTools: visibleTools,
             database: database,
@@ -435,24 +310,24 @@ extension TokenUsageDashboardSnapshot {
             return nil
         }
 
-        return TokenUsageDashboardSnapshot(
-            eventCount: eventCount,
-            totalTokens: totalTokens,
-            kpis: kpis,
+        let snapshot = TokenUsageDashboardSnapshot(
+            eventCount: sections.eventCount,
+            totalTokens: sections.totalTokens,
+            kpis: sections.kpis,
             periodFilters: periodFilters,
             toolFilters: toolFilters,
             projectFilters: projectFilters,
-            selectedProjectID: nil,
-            toolRows: toolRows,
-            modelRows: modelRows,
-            workflowUsage: workflowUsage,
-            inputAccounting: inputAccounting,
-            taskRows: taskRows,
-            stageRows: stageRows,
-            sourceRows: sourceRows,
+            selectedProjectID: projectID,
+            toolRows: sections.toolRows,
+            modelRows: sections.modelRows,
+            workflowUsage: sections.workflowUsage,
+            inputAccounting: sections.inputAccounting,
+            taskRows: sections.taskRows,
+            stageRows: sections.stageRows,
+            sourceRows: sections.sourceRows,
             sessions: sessions,
             selectedSession: nil,
-            trendBuckets: trendBuckets,
+            trendBuckets: sections.trendBuckets,
             calendarDays: calendarDays,
             calendarMonthTitle: calendarMonthTitle,
             calendarWeekdayTitles: calendarWeekdayTitles,
@@ -488,6 +363,149 @@ extension TokenUsageDashboardSnapshot {
             canNavigatePreviousPeriod: canNavigatePreviousPeriod,
             canNavigateNextPeriod: canNavigateNextPeriod
         )
+        guard let selectedSessionID else { return snapshot }
+        return focusingSQLWorkItem(
+            selectedSessionID,
+            in: snapshot,
+            usageStore: usageStore,
+            selectedTool: selectedTool,
+            selectedPeriod: selectedPeriod,
+            selectedCalendarDayID: selectedCalendarDayID,
+            periodOffset: periodOffset,
+            inputScope: inputScope,
+            language: language,
+            showAdvancedTools: showAdvancedTools,
+            visibleTools: visibleTools,
+            now: now,
+            calendar: calendar,
+            locale: locale,
+            timeZone: timeZone,
+            database: database
+        )
+        }
+    }
+
+    /// `base` narrowed to one of its Work Items. Everything that does not follow the Work Item
+    /// (the list itself, folder and tool choices, period chips, calendar) is taken from `base`,
+    /// so selecting and clearing a Work Item does not aggregate the whole range again.
+    static func focusingSQLWorkItem(
+        _ sessionID: String,
+        in base: TokenUsageDashboardSnapshot,
+        usageStore: TokenUsageStore,
+        selectedTool: TokenUsageAITool?,
+        selectedPeriod: TokenUsageDashboardPeriod,
+        selectedCalendarDayID: String?,
+        periodOffset: Int,
+        inputScope: TokenUsageInputScope,
+        language: TokenMeteringLanguage,
+        showAdvancedTools: Bool,
+        visibleTools: Set<TokenUsageAITool>?,
+        now: Date,
+        calendar: Calendar,
+        locale: Locale = .autoupdatingCurrent,
+        timeZone: TimeZone = .autoupdatingCurrent,
+        database: OpaquePointer? = nil
+    ) -> TokenUsageDashboardSnapshot? {
+        guard let row = base.sessions.first(where: { $0.id == sessionID }) else { return base }
+        let dashboardToolsOnly = !showAdvancedTools
+        let effectiveVisibleTools = selectedTool.flatMap { tool in
+            tool.isDashboardTool && (visibleTools?.contains(tool) ?? true) ? Set([tool]) : nil
+        } ?? visibleTools
+        let selectedDay = selectedCalendarDayID.flatMap { date(forDayID: $0, calendar: calendar) }
+        let requestRange: DateRange
+        if let selectedDay {
+            let start = calendar.startOfDay(for: selectedDay)
+            requestRange = DateRange(start: start, end: calendar.date(byAdding: .day, value: 1, to: start))
+        } else {
+            requestRange = cutoffDateRange(for: selectedPeriod, periodOffset: periodOffset, now: now, calendar: calendar)
+        }
+
+        let failureObserver = TokenUsageQueryFailureObserver()
+        return usageStore.withDatabaseConnection(database, default: nil) { database in
+            // A Work Item is one folder, task and stage on one local day. Its row names the
+            // folder; the rest of the key comes from reading that folder's rows again.
+            var accumulator = TokenUsageDashboardSessionAccumulator()
+            usageStore.forEachSessionSourceRow(
+                startingAt: requestRange.start,
+                endingBefore: requestRange.end,
+                dashboardToolsOnly: dashboardToolsOnly,
+                visibleTools: effectiveVisibleTools,
+                projectID: row.projectID,
+                calendar: calendar,
+                database: database,
+                failureObserver: failureObserver
+            ) { accumulator.add($0) }
+            guard !failureObserver.didFail else { return nil }
+            guard let key = accumulator.key(forID: sessionID),
+                  let day = date(forDayID: key.dayBucket, calendar: calendar)
+            else { return base }
+
+            let dayStart = calendar.startOfDay(for: day)
+            let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart
+            let range = DateRange(
+                start: max(requestRange.start ?? dayStart, dayStart),
+                end: min(requestRange.end ?? dayEnd, dayEnd)
+            )
+            let drilldown = TokenUsageDashboardDrilldown(
+                projectID: key.projectID, taskType: key.taskType.rawValue, stage: key.stage.rawValue
+            )
+            let aggregate = usageStore.loadDashboardGroupedAggregate(
+                startingAt: range.start,
+                endingBefore: range.end,
+                dashboardToolsOnly: dashboardToolsOnly,
+                visibleTools: effectiveVisibleTools,
+                database: database,
+                failureObserver: failureObserver
+            ).narrowed(to: drilldown)
+            let sections = focusedSections(
+                aggregate: aggregate,
+                drilldown: drilldown,
+                range: range,
+                usageStore: usageStore,
+                selectedPeriod: selectedPeriod,
+                periodOffset: periodOffset,
+                inputScope: inputScope,
+                language: language,
+                dashboardToolsOnly: dashboardToolsOnly,
+                visibleTools: visibleTools,
+                effectiveVisibleTools: effectiveVisibleTools,
+                now: now,
+                calendar: calendar,
+                locale: locale,
+                timeZone: timeZone,
+                database: database,
+                failureObserver: failureObserver
+            )
+
+            var snapshot = base
+            snapshot.eventCount = sections.eventCount
+            snapshot.totalTokens = sections.totalTokens
+            snapshot.kpis = sections.kpis
+            snapshot.toolRows = sections.toolRows
+            snapshot.modelRows = sections.modelRows
+            snapshot.workflowUsage = sections.workflowUsage
+            snapshot.inputAccounting = sections.inputAccounting
+            snapshot.taskRows = sections.taskRows
+            snapshot.stageRows = sections.stageRows
+            snapshot.sourceRows = sections.sourceRows
+            snapshot.trendBuckets = sections.trendBuckets
+            snapshot.selectedSession = row
+            snapshot.comparisonTotalTokens = nil
+            // A navigated Work Item view reports only what its own window holds.
+            if selectedDay == nil, periodOffset != 0, base.selectedProjectID == nil {
+                snapshot.replaceLastUpdated(
+                    usageStore.lastUpdatedByTool(
+                        startingAt: requestRange.start,
+                        endingBefore: requestRange.end,
+                        dashboardToolsOnly: dashboardToolsOnly,
+                        visibleTools: visibleTools,
+                        database: database,
+                        failureObserver: failureObserver
+                    ),
+                    now: now, calendar: calendar, locale: locale, timeZone: timeZone
+                )
+            }
+            return failureObserver.didFail ? nil : snapshot
         }
     }
 }
@@ -603,5 +621,238 @@ private extension TokenUsageDashboardSnapshot {
             }
         }
         return result
+    }
+}
+
+private struct TokenUsageDashboardFocusedSections {
+    let eventCount: Int
+    let totalTokens: Int
+    let kpis: [TokenUsageDashboardKPI]
+    let inputAccounting: TokenUsageDashboardInputAccounting
+    let toolRows: [TokenUsageDashboardBarRow]
+    let modelRows: [TokenUsageDashboardBarRow]
+    let taskRows: [TokenUsageDashboardBarRow]
+    let stageRows: [TokenUsageDashboardBarRow]
+    let sourceRows: [TokenUsageDashboardBarRow]
+    let workflowUsage: TokenUsageDashboardWorkflowUsage
+    let trendBuckets: [TokenUsageDashboardTrendBucket]
+}
+
+private extension TokenUsageDashboardSnapshot {
+    /// Everything that follows the focused records: one folder, one Work Item, or all of them.
+    static func focusedSections(
+        aggregate: DashboardGroupedAggregate,
+        drilldown: TokenUsageDashboardDrilldown,
+        range: DateRange,
+        usageStore: TokenUsageStore,
+        selectedPeriod: TokenUsageDashboardPeriod,
+        periodOffset: Int,
+        inputScope: TokenUsageInputScope,
+        language: TokenMeteringLanguage,
+        dashboardToolsOnly: Bool,
+        visibleTools: Set<TokenUsageAITool>?,
+        effectiveVisibleTools: Set<TokenUsageAITool>?,
+        now: Date,
+        calendar: Calendar,
+        locale: Locale,
+        timeZone: TimeZone,
+        database: OpaquePointer,
+        failureObserver: TokenUsageQueryFailureObserver
+    ) -> TokenUsageDashboardFocusedSections {
+        let focused = aggregate.focusedTotals()
+        let eventCount = focused.eventCount
+        let totalTokens = focused.totalTokens
+        let inputTokens = focused.inputTokens
+        let outputTokens = focused.outputTokens
+        // Mirrors the original init's capturedUsageTokens: raw totalTokens for .includeCache,
+        // the exact fresh (output + uncached input) sum for .freshOnly. Used as the denominator
+        // for tool/model/task/stage rows -- unlike the totalTokens KPI, which always stays raw.
+        let usageTokensTotal = inputScope == .includeCache ? totalTokens : focused.exactFreshTotalTokens
+
+        let kpis = [
+            TokenUsageDashboardKPI(
+                id: "total",
+                title: TokenMeteringL10n.text(.totalTokens, language: language),
+                value: formatTokens(totalTokens),
+                detail: TokenMeteringL10n.localEventsDetail(eventCount: eventCount, language: language)
+            ),
+            TokenUsageDashboardKPI(
+                id: "input",
+                title: TokenMeteringL10n.text(.input, language: language),
+                value: formatTokens(inputTokens),
+                detail: percentageDetail(value: inputTokens, total: totalTokens, language: language)
+            ),
+            TokenUsageDashboardKPI(
+                id: "output",
+                title: TokenMeteringL10n.text(.output, language: language),
+                value: formatTokens(outputTokens),
+                detail: percentageDetail(value: outputTokens, total: totalTokens, language: language)
+            )
+        ]
+
+        let inputAccountingSQL = aggregate.inputAccountingByTool()
+        var accountingTotals = [TokenUsageInputAccountingCategory: Int]()
+        var accountingToolTotals = [TokenUsageInputAccountingCategory: [TokenUsageAITool: Int]]()
+        for (tool, categories) in inputAccountingSQL {
+            for (key, value) in categories {
+                guard let category = TokenUsageInputAccountingCategory(rawValue: key) else { continue }
+                accountingTotals[category, default: 0] += value
+                accountingToolTotals[category, default: [:]][tool, default: 0] += value
+            }
+        }
+        let inputAccountingRows = TokenUsageDashboardRowBuilder.rows(
+            candidates: TokenUsageInputAccountingCategory.allCases,
+            totalTokens: inputTokens,
+            tokens: { accountingTotals[$0, default: 0] },
+            id: { $0.rawValue },
+            label: { $0.label(language: language) },
+            toolTokens: { accountingToolTotals[$0, default: [:]] }
+        )
+        let inputAccounting = TokenUsageDashboardInputAccounting(
+            rows: inputAccountingRows,
+            rawInputTokens: inputTokens,
+            exactFreshInputTokens: accountingTotals[.uncachedInput, default: 0]
+        )
+
+        // Unlike toolFilters' totals (deliberately unfiltered by selectedTool), toolRows must
+        // reflect the fully-focused scope -- selectedTool narrowing included -- matching the
+        // original init's visibleCapturedToolTokens, which is built from focusedEvents.
+        let toolRowTotals = aggregate.toolTotals().mapValues { $0.total(for: inputScope) }
+        let toolRows = TokenUsageDashboardRowBuilder.rows(
+            tokenValues: toolRowTotals.filter { tool, _ in visibleTools?.contains(tool) ?? true },
+            totalTokens: usageTokensTotal,
+            id: { $0.rawValue },
+            label: { $0.compactDashboardLabel(language: language) }
+        )
+
+        let modelTotalsSQL = aggregate.modelTotals().mapValues { $0.total(for: inputScope) }
+        let modelRows = TokenUsageDashboardRowBuilder.rows(
+            tokenValues: modelTotalsSQL,
+            totalTokens: usageTokensTotal,
+            id: { $0 },
+            label: { modelLabel($0, language: language) }
+        )
+
+        let taskTotalsSQL = aggregate.totalsByTool(key: \.taskType)
+        let taskToolTotals = toolSplitTotals(taskTotalsSQL, inputScope: inputScope) {
+            TokenUsageTaskType(rawValue: $0) ?? .uncategorized
+        }
+        let taskRows = TokenUsageDashboardRowBuilder.rows(
+            tokenValues: taskToolTotals.mapValues { $0.values.reduce(0, +) },
+            totalTokens: usageTokensTotal,
+            id: { $0.rawValue },
+            label: { $0.dashboardLabel(language: language) },
+            toolTokens: { taskToolTotals[$0, default: [:]] }
+        )
+
+        let stageTotalsSQL = aggregate.totalsByTool(key: \.stage)
+        let stageToolTotals = toolSplitTotals(stageTotalsSQL, inputScope: inputScope) {
+            TokenUsageStage(rawValue: $0) ?? .summarize
+        }
+        let stageRows = TokenUsageDashboardRowBuilder.rows(
+            tokenValues: stageToolTotals.mapValues { $0.values.reduce(0, +) },
+            totalTokens: usageTokensTotal,
+            id: { $0.rawValue },
+            label: { $0.dashboardLabel(language: language) },
+            toolTokens: { stageToolTotals[$0, default: [:]] }
+        )
+
+        let sourceTotalsSQL = aggregate.sourceTotals()
+        var sourceTotals = [TokenUsageSource: Int]()
+        for (key, value) in sourceTotalsSQL {
+            guard let source = TokenUsageSource(rawValue: key) else { continue }
+            sourceTotals[source] = value
+        }
+        let sourceRows = TokenUsageDashboardRowBuilder.rows(
+            tokenValues: sourceTotals,
+            totalTokens: totalTokens,
+            id: { $0.rawValue },
+            label: { $0.label(language: language) }
+        )
+
+        let workflowUsage: TokenUsageDashboardWorkflowUsage
+        if eventCount == 0 {
+            workflowUsage = TokenUsageDashboardWorkflowUsage(rows: [])
+        } else {
+            let workRatio = chartRatio(tokens: focused.assistedEventCount, totalTokens: eventCount)
+            let tokenRatio = chartRatio(tokens: focused.assistedTotalTokens, totalTokens: totalTokens)
+            workflowUsage = TokenUsageDashboardWorkflowUsage(rows: [
+                TokenUsageDashboardBarRow(
+                    id: "work",
+                    title: TokenMeteringL10n.text(.workflowAssistedWork, language: language),
+                    value: formatPercentage(workRatio * 100.0),
+                    ratio: workRatio
+                ),
+                TokenUsageDashboardBarRow(
+                    id: "tokens",
+                    title: TokenMeteringL10n.text(.workflowAssistedTokens, language: language),
+                    value: formatPercentage(tokenRatio * 100.0),
+                    ratio: tokenRatio
+                )
+            ])
+        }
+
+        // Bounded to the focused range, matching what focusedEvents (period-filtered) would contain
+        // in the original: an unbounded fetch would let out-of-window rows (e.g. an old month
+        // while viewing "7 days") leak into the per-bucket max() used for chart ratios, even
+        // though those rows are never actually rendered as a bucket.
+        let trendRows = usageStore.trendSourceRows(
+            startingAt: range.start,
+            endingBefore: range.end,
+            dashboardToolsOnly: dashboardToolsOnly,
+            visibleTools: effectiveVisibleTools,
+            drilldown: drilldown,
+            calendar: calendar,
+            database: database,
+            failureObserver: failureObserver
+        )
+        let trendBuckets = TokenUsageDashboardTrendBucketBuilder.buckets(
+            sourceRows: trendRows,
+            selectedPeriod: selectedPeriod,
+            language: language,
+            now: now,
+            periodOffset: periodOffset,
+            calendar: calendar,
+            locale: locale,
+            timeZone: timeZone,
+            inputScope: inputScope,
+            visibleTools: visibleTools
+        )
+
+        return TokenUsageDashboardFocusedSections(
+            eventCount: eventCount,
+            totalTokens: totalTokens,
+            kpis: kpis,
+            inputAccounting: inputAccounting,
+            toolRows: toolRows,
+            modelRows: modelRows,
+            taskRows: taskRows,
+            stageRows: stageRows,
+            sourceRows: sourceRows,
+            workflowUsage: workflowUsage,
+            trendBuckets: trendBuckets
+        )
+    }
+
+    mutating func replaceLastUpdated(
+        _ lastUpdated: [TokenUsageAITool: Date],
+        now: Date,
+        calendar: Calendar,
+        locale: Locale,
+        timeZone: TimeZone
+    ) {
+        func string(_ date: Date?) -> String? {
+            date.map { Self.formatLocalTimestamp($0, now: now, calendar: calendar, locale: locale, timeZone: timeZone) }
+        }
+        codexLastUpdated = lastUpdated[.codex]
+        claudeLastUpdated = lastUpdated[.claude]
+        antigravityLastUpdated = lastUpdated[.antigravity]
+        grokLastUpdated = lastUpdated[.grok]
+        overallLastUpdated = lastUpdated.values.max()
+        codexLastUpdatedString = string(codexLastUpdated)
+        claudeLastUpdatedString = string(claudeLastUpdated)
+        antigravityLastUpdatedString = string(antigravityLastUpdated)
+        grokLastUpdatedString = string(grokLastUpdated)
+        overallLastUpdatedString = string(overallLastUpdated)
     }
 }

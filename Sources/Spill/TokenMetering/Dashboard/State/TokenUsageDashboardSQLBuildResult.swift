@@ -11,4 +11,6 @@ struct TokenUsageDashboardSQLBuildResult {
     let dateBounds: TokenUsageDashboardDateBounds
     let periodFilterTotals: [TokenUsageDashboardPeriod: TokenUsageInputScopeTotals]
     let panelSummary: TokenUsagePanelSummarySnapshot?
+    /// The same selection before any Work Item was focused.
+    let workItemBase: TokenUsageDashboardSnapshotPair
 }

@@ -38,8 +38,8 @@ struct TokenUsageDashboardSnapshotCache {
         let unfilteredScope: TokenUsageDashboardUnfilteredScope?
 
         var sessionRows: Int {
-            // Without a tool filter both halves share one array.
-            key.scope.tool == nil
+            // Without a tool or folder filter both halves share one array.
+            key.scope.tool == nil && key.scope.projectID == nil
                 ? pair.filtered.sessions.count
                 : pair.filtered.sessions.count + pair.unfiltered.sessions.count
         }

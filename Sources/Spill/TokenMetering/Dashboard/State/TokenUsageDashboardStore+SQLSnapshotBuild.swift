@@ -1,14 +1,6 @@
 import Foundation
 
 extension TokenUsageDashboardStore {
-    /// No project/session drill-down: every dashboard output can be answered from SQL
-    /// aggregate queries alone (see TokenUsageDashboardSnapshot+SQLFactory.swift), for either
-    /// inputScope, so this skips loadEvents entirely rather than loading and holding the full
-    /// raw row array just to recompute totals the store already has SQL paths for.
-    nonisolated static func canBuildSnapshotFromSQL(for request: TokenUsageDashboardBuildRequest) -> Bool {
-        request.selectedProjectID == nil && request.selectedSessionID == nil
-    }
-
     /// Builds the full SQL-path refresh payload on ONE connection and ONE read transaction: the
     /// date bounds, the derived buildRequest, the period-filter chips, the panel summary, and both
     /// snapshot halves. Publishing all of these from a single DB commit point is the whole point --
@@ -19,9 +11,7 @@ extension TokenUsageDashboardStore {
     ///
     /// `request` is the raw (bounds-less) request; buildRequest is derived here from the freshly read
     /// dateBounds so the availableDateBounds feeding calendar-month resolution matches everything else
-    /// read in this transaction. `canBuildSnapshotFromSQL` inspects only project/session, neither of
-    /// which replacingAvailableDateBounds touches, so callers may gate on the raw request before the
-    /// bounds are known.
+    /// read in this transaction.
     ///
     /// Query set is caller-controlled so each call site pays exactly the queries it consumed before:
     /// `loadsPeriodFilterTotals` controls whether the shared period map is returned to the caller;
@@ -80,12 +70,13 @@ extension TokenUsageDashboardStore {
                 output: output,
                 dateBounds: dateBounds,
                 periodFilterTotals: periodFilterTotals,
-                panelSummary: panelSummary
+                panelSummary: panelSummary,
+                workItemBase: pairResult.workItemBase
             )
         }
     }
 
-    /// The two buildFromSQLAggregates passes (filtered + selectedTool==nil unfiltered) plus the
+    /// The two buildFromSQLAggregates passes (filtered + whole-selection unfiltered) plus the
     /// shared calendar-month resolution, all threaded onto the caller's `database` so both halves
     /// read the exact same WAL snapshot; if each opened its own connection a writer committing
     /// between the passes could give them inconsistent totals for the same instant. Returns nil on
@@ -98,7 +89,8 @@ extension TokenUsageDashboardStore {
         database: OpaquePointer
     ) -> (
         output: TokenUsageDashboardSnapshotBuildOutput,
-        periodFilterTotals: [TokenUsageDashboardPeriod: TokenUsageInputScopeTotals]
+        periodFilterTotals: [TokenUsageDashboardPeriod: TokenUsageInputScopeTotals],
+        workItemBase: TokenUsageDashboardSnapshotPair
     )? {
         let periodFilterTotals: [TokenUsageDashboardPeriod: TokenUsageInputScopeTotals]
         if cachedPeriodFilterTotals.isEmpty {
@@ -118,37 +110,15 @@ extension TokenUsageDashboardStore {
             periodFilterTotals = cachedPeriodFilterTotals
         }
 
-        guard let filtered = TokenUsageDashboardSnapshot.buildFromSQLAggregates(
-            usageStore: usageStore,
-            selectedTool: request.selectedTool,
-            selectedPeriod: request.selectedPeriod,
-            selectedCalendarDayID: request.selectedCalendarDayID,
-            inputScope: request.inputScope,
-            language: request.language,
-            localAliases: request.localAliases,
-            showAdvancedTools: request.showAdvancedTools,
-            visibleTools: request.visibleAITools,
-            now: request.now,
-            calendarMonthStart: request.proposedCalendarMonthStart,
-            periodOffset: request.periodOffset,
-            calendar: request.calendar,
-            preloadedPeriodFilterTotals: periodFilterTotals,
-            database: database
-        ) else {
-            return nil
-        }
-        let unfiltered: TokenUsageDashboardSnapshot
-        if request.selectedTool == nil {
-            unfiltered = filtered
-        } else if let reusableUnfiltered {
-            // Only the tool selection changed, and the unfiltered half never depends on it.
-            unfiltered = reusableUnfiltered
-        } else {
-            guard let computedUnfiltered = TokenUsageDashboardSnapshot.buildFromSQLAggregates(
+        func build(
+            tool: TokenUsageAITool?, projectID: String?, includesSessions: Bool
+        ) -> TokenUsageDashboardSnapshot? {
+            TokenUsageDashboardSnapshot.buildFromSQLAggregates(
                 usageStore: usageStore,
-                selectedTool: nil,
+                selectedTool: tool,
                 selectedPeriod: request.selectedPeriod,
                 selectedCalendarDayID: request.selectedCalendarDayID,
+                selectedProjectID: projectID,
                 inputScope: request.inputScope,
                 language: request.language,
                 localAliases: request.localAliases,
@@ -158,12 +128,47 @@ extension TokenUsageDashboardStore {
                 calendarMonthStart: request.proposedCalendarMonthStart,
                 periodOffset: request.periodOffset,
                 calendar: request.calendar,
+                includesSessions: includesSessions,
                 preloadedPeriodFilterTotals: periodFilterTotals,
                 database: database
+            )
+        }
+
+        guard let base = build(
+            tool: request.selectedTool, projectID: request.selectedProjectID, includesSessions: true
+        ) else {
+            return nil
+        }
+        let filtered: TokenUsageDashboardSnapshot
+        if let sessionID = request.selectedSessionID {
+            guard let focused = focusingWorkItem(
+                sessionID, in: base, usageStore: usageStore, request: request, database: database
             ) else {
                 return nil
             }
-            unfiltered = computedUnfiltered
+            filtered = focused
+        } else {
+            filtered = base
+        }
+        // The whole-selection half narrows by neither tool nor folder.
+        let isWholeSelection = request.selectedTool == nil && base.selectedProjectID == nil
+        let unfiltered: TokenUsageDashboardSnapshot
+        if isWholeSelection {
+            unfiltered = filtered
+        } else {
+            // It depends on neither choice, so a recent one serves both. Nothing reads its Work
+            // Items, which for all folders are by far the largest part of a snapshot, so a
+            // folder view neither builds them nor keeps those of a reused one.
+            let isInFolder = base.selectedProjectID != nil
+            guard var whole = reusableUnfiltered
+                ?? build(tool: nil, projectID: nil, includesSessions: !isInFolder)
+            else {
+                return nil
+            }
+            if isInFolder {
+                whole.sessions = []
+            }
+            unfiltered = whole
         }
         // calendarMonth resolution depends only on availableDateBounds/now/proposedMonthStart
         // (never on selectedTool), so it is identical for the filtered and unfiltered snapshots
@@ -189,7 +194,37 @@ extension TokenUsageDashboardStore {
                 context: context,
                 contextKey: TokenUsageDashboardContextCacheKey(events: [], request: request)
             ),
-            periodFilterTotals: periodFilterTotals
+            periodFilterTotals: periodFilterTotals,
+            workItemBase: TokenUsageDashboardSnapshotPair(
+                filtered: base,
+                unfiltered: isWholeSelection ? base : unfiltered,
+                calendarMonthStart: calendarMonth
+            )
+        )
+    }
+
+    nonisolated static func focusingWorkItem(
+        _ sessionID: String,
+        in base: TokenUsageDashboardSnapshot,
+        usageStore: TokenUsageStore,
+        request: TokenUsageDashboardBuildRequest,
+        database: OpaquePointer? = nil
+    ) -> TokenUsageDashboardSnapshot? {
+        TokenUsageDashboardSnapshot.focusingSQLWorkItem(
+            sessionID,
+            in: base,
+            usageStore: usageStore,
+            selectedTool: request.selectedTool,
+            selectedPeriod: request.selectedPeriod,
+            selectedCalendarDayID: request.selectedCalendarDayID,
+            periodOffset: request.periodOffset,
+            inputScope: request.inputScope,
+            language: request.language,
+            showAdvancedTools: request.showAdvancedTools,
+            visibleTools: request.visibleAITools,
+            now: request.now,
+            calendar: request.calendar,
+            database: database
         )
     }
 

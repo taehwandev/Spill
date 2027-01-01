@@ -1,23 +1,23 @@
 import Foundation
 
 struct TokenUsageDashboardSnapshot: Equatable {
-    let eventCount: Int
-    let totalTokens: Int
-    let kpis: [TokenUsageDashboardKPI]
+    var eventCount: Int
+    var totalTokens: Int
+    var kpis: [TokenUsageDashboardKPI]
     let periodFilters: [TokenUsageDashboardPeriodFilter]
     let toolFilters: [TokenUsageDashboardToolFilter]
     let projectFilters: [TokenUsageDashboardProjectFilter]
     let selectedProjectID: String?
-    let toolRows: [TokenUsageDashboardBarRow]
-    let modelRows: [TokenUsageDashboardBarRow]
-    let workflowUsage: TokenUsageDashboardWorkflowUsage
-    let inputAccounting: TokenUsageDashboardInputAccounting
-    let taskRows: [TokenUsageDashboardBarRow]
-    let stageRows: [TokenUsageDashboardBarRow]
-    let sourceRows: [TokenUsageDashboardBarRow]
-    let sessions: [TokenUsageDashboardSessionRow]
-    let selectedSession: TokenUsageDashboardSessionRow?
-    let trendBuckets: [TokenUsageDashboardTrendBucket]
+    var toolRows: [TokenUsageDashboardBarRow]
+    var modelRows: [TokenUsageDashboardBarRow]
+    var workflowUsage: TokenUsageDashboardWorkflowUsage
+    var inputAccounting: TokenUsageDashboardInputAccounting
+    var taskRows: [TokenUsageDashboardBarRow]
+    var stageRows: [TokenUsageDashboardBarRow]
+    var sourceRows: [TokenUsageDashboardBarRow]
+    var sessions: [TokenUsageDashboardSessionRow]
+    var selectedSession: TokenUsageDashboardSessionRow?
+    var trendBuckets: [TokenUsageDashboardTrendBucket]
     let calendarDays: [TokenUsageDashboardCalendarDay]
     let calendarMonthTitle: String
     let calendarWeekdayTitles: [String]
@@ -27,17 +27,17 @@ struct TokenUsageDashboardSnapshot: Equatable {
     let todayCalendarDayTitle: String
     let canNavigatePreviousCalendarMonth: Bool
     let canNavigateNextCalendarMonth: Bool
-    let codexLastUpdated: Date?
-    let claudeLastUpdated: Date?
-    let antigravityLastUpdated: Date?
-    let grokLastUpdated: Date?
-    let overallLastUpdated: Date?
-    let codexLastUpdatedString: String?
-    let claudeLastUpdatedString: String?
-    let antigravityLastUpdatedString: String?
-    let grokLastUpdatedString: String?
-    let overallLastUpdatedString: String?
-    let comparisonTotalTokens: Int?
+    var codexLastUpdated: Date?
+    var claudeLastUpdated: Date?
+    var antigravityLastUpdated: Date?
+    var grokLastUpdated: Date?
+    var overallLastUpdated: Date?
+    var codexLastUpdatedString: String?
+    var claudeLastUpdatedString: String?
+    var antigravityLastUpdatedString: String?
+    var grokLastUpdatedString: String?
+    var overallLastUpdatedString: String?
+    var comparisonTotalTokens: Int?
     let canNavigatePreviousPeriod: Bool
     let canNavigateNextPeriod: Bool
 

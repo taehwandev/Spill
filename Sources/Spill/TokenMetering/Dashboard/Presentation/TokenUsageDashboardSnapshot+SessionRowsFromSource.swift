@@ -25,6 +25,10 @@ struct TokenUsageDashboardSessionAccumulator {
         groups[key, default: Group()].add(row)
     }
 
+    func key(forID id: String) -> TokenUsageDashboardWorkItemKey? {
+        groups.keys.first { $0.id == id }
+    }
+
     /// Mirrors sessionRows(events:...) in TokenUsageDashboardSnapshot+Aggregation.swift exactly.
     /// Any change to the grouping, sort, or formatting rules here must be mirrored in the other
     /// function (and vice versa) until one replaces the other.
