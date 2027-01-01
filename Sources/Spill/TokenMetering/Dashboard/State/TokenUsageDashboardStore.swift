@@ -34,6 +34,10 @@ final class TokenUsageDashboardStore: ObservableObject {
     @Published private(set) var language: TokenMeteringLanguage = .current()
     @Published private(set) var lastError: String?
     @Published private(set) var isRefreshing = false
+    /// The scope the published numbers were built for.
+    @Published private(set) var appliedSelectionScope: TokenUsageDashboardSelectionScope?
+    private var snapshotCache = TokenUsageDashboardSnapshotCache()
+    private var hasPendingDataRefresh = false
 
     private let usageStore: TokenUsageStore
     private let notificationCenter: NotificationCenter
@@ -260,6 +264,10 @@ extension TokenUsageDashboardStore {
         }
         isRefreshing = true
 
+        if !reusesLoadedEvents {
+            hasPendingDataRefresh = false
+        }
+
         snapshotBuildQueue.async { [weak self] in
             guard snapshotBuildGate.isCurrent(generation) else {
                 return
@@ -364,6 +372,7 @@ extension TokenUsageDashboardStore {
 
                 self.applySnapshotPair(
                     snapshotOutput.snapshotPair,
+                    request: request,
                     loadedEvents: loadedEvents,
                     inputScope: inputScope,
                     trackLiveUpdates: shouldTrackLiveUpdates,
@@ -410,6 +419,13 @@ extension TokenUsageDashboardStore {
         if resetLoadState, loadState == .loading {
             loadState = hasRebuiltSnapshot ? .loaded : .idle
         }
+        schedulePendingDataRefresh()
+    }
+
+    private func schedulePendingDataRefresh() {
+        guard hasPendingDataRefresh else { return }
+        hasPendingDataRefresh = false
+        scheduleRefresh()
     }
 
     func setPanelVisible(_ visible: Bool) {
@@ -492,6 +508,12 @@ extension TokenUsageDashboardStore {
                 self.refreshPanelSummary()
                 return
             }
+            // Data that keeps arriving must not restart the build a new selection is
+            // waiting for, or a long history never catches up; run it afterwards.
+            guard !(self.isAwaitingSelection && self.isRefreshing) else {
+                self.hasPendingDataRefresh = true
+                return
+            }
             self.refreshAsync(trackLiveUpdates: trackLiveUpdates)
         }
     }
@@ -549,6 +571,7 @@ extension TokenUsageDashboardStore {
         )
         applySnapshotPair(
             snapshotOutput.snapshotPair,
+            request: request,
             loadedEvents: events,
             inputScope: request.inputScope,
             trackLiveUpdates: trackLiveUpdates && !isOnboardingPreviewEnabled,
@@ -671,6 +694,7 @@ extension TokenUsageDashboardStore {
 
                 self.applySnapshotPair(
                     snapshotOutput.snapshotPair,
+                    request: request,
                     loadedEvents: appliedLoadedEvents,
                     inputScope: inputScope,
                     trackLiveUpdates: trackLiveUpdates && !self.isOnboardingPreviewEnabled,
@@ -692,6 +716,7 @@ extension TokenUsageDashboardStore {
 extension TokenUsageDashboardStore {
     private func applySnapshotPair(
         _ snapshotPair: TokenUsageDashboardSnapshotPair,
+        request: TokenUsageDashboardBuildRequest,
         loadedEvents: [TokenUsageEvent],
         inputScope: TokenUsageInputScope,
         trackLiveUpdates: Bool,
@@ -771,6 +796,8 @@ extension TokenUsageDashboardStore {
         }
         hasRebuiltSnapshot = true
         isRefreshingCalendarOnly = false
+        recordAppliedScope(request: request, pair: snapshotPair)
+        schedulePendingDataRefresh()
     }
 }
 
@@ -1089,6 +1116,7 @@ extension TokenUsageDashboardStore {
         }
 
         isOnboardingPreviewEnabled = enabled
+        snapshotCache.removeAll()
         selectedSessionID = nil
         liveUpdateMarker = .empty
         if enabled {
@@ -1109,6 +1137,7 @@ extension TokenUsageDashboardStore {
         selectedTool = nextTool
         selectedProjectID = nil
         selectedSessionID = nil
+        showCachedSnapshot()
         refreshAsync(
             trackLiveUpdates: false,
             refreshesPanelSummary: false,
@@ -1144,6 +1173,7 @@ extension TokenUsageDashboardStore {
     func setSelectedProjectID(_ projectID: String?) {
         selectedProjectID = projectID
         selectedSessionID = nil
+        showCachedSnapshot()
         rebuildSnapshotFromCurrentEventsAsync()
     }
 
@@ -1155,6 +1185,7 @@ extension TokenUsageDashboardStore {
         selectedCalendarDayID = nil
         selectedSessionID = nil
         periodOffset = 0
+        showCachedSnapshot()
         refreshAsync(
             trackLiveUpdates: false,
             refreshesPanelSummary: false,
@@ -1176,6 +1207,7 @@ extension TokenUsageDashboardStore {
         if let date = TokenUsageDashboardSnapshot.date(forDayID: dayID, calendar: calendar) {
             calendarMonthStart = TokenUsageDashboardSnapshot.monthStart(for: date, calendar: calendar)
         }
+        showCachedSnapshot()
         refreshAsync(
             trackLiveUpdates: false,
             refreshesPanelSummary: false,
@@ -1192,6 +1224,7 @@ extension TokenUsageDashboardStore {
         selectedSessionID = nil
         periodOffset = 0
         calendarMonthStart = TokenUsageDashboardSnapshot.monthStart(for: now, calendar: calendar)
+        showCachedSnapshot()
         refreshAsync(
             trackLiveUpdates: false,
             refreshesPanelSummary: false,
@@ -1204,6 +1237,7 @@ extension TokenUsageDashboardStore {
         selectedCalendarDayID = nil
         selectedSessionID = nil
         periodOffset = 0
+        showCachedSnapshot()
         refreshAsync(
             trackLiveUpdates: false,
             refreshesPanelSummary: false,
@@ -1248,6 +1282,7 @@ extension TokenUsageDashboardStore {
 
     func showPreviousPeriod() {
         periodOffset -= 1
+        showCachedSnapshot()
         refreshAsync(
             trackLiveUpdates: false,
             refreshesPanelSummary: false,
@@ -1259,6 +1294,7 @@ extension TokenUsageDashboardStore {
     func showNextPeriod() {
         guard periodOffset < 0 else { return }
         periodOffset += 1
+        showCachedSnapshot()
         refreshAsync(
             trackLiveUpdates: false,
             refreshesPanelSummary: false,
@@ -1298,6 +1334,76 @@ extension TokenUsageDashboardStore {
 }
 
 extension TokenUsageDashboardStore {
+    var selectionScope: TokenUsageDashboardSelectionScope {
+        TokenUsageDashboardSelectionScope(
+            tool: selectedTool, period: selectedPeriod, periodOffset: periodOffset,
+            calendarDayID: selectedCalendarDayID, projectID: selectedProjectID
+        )
+    }
+
+    /// True while the published numbers still belong to the previous selection, so
+    /// they must be hidden rather than shown under the new titles.
+    var isAwaitingSelection: Bool {
+        appliedSelectionScope.map { $0 != selectionScope } ?? false
+    }
+
+    /// The read for the new selection ended without a result.
+    var didFailToLoadSelection: Bool {
+        isAwaitingSelection && !isRefreshing
+    }
+
+    /// The folder choices on screen still describe this selection.
+    var keepsFolderFilters: Bool {
+        appliedSelectionScope?.differsOnlyInProject(from: selectionScope) ?? false
+    }
+
+    var selectedCalendarDayTitle: String? {
+        var calendar = Calendar.autoupdatingCurrent
+        calendar.firstWeekday = 1
+        return selectedCalendarDayID.flatMap {
+            TokenUsageDashboardSnapshot.formatCalendarDayID(
+                $0, calendar: calendar, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent
+            )
+        }
+    }
+
+    private func recordAppliedScope(
+        request: TokenUsageDashboardBuildRequest,
+        pair: TokenUsageDashboardSnapshotPair
+    ) {
+        let scope = TokenUsageDashboardSelectionScope(
+            tool: request.selectedTool, period: request.selectedPeriod, periodOffset: request.periodOffset,
+            calendarDayID: request.selectedCalendarDayID, projectID: pair.filtered.selectedProjectID
+        )
+        if appliedSelectionScope != scope {
+            appliedSelectionScope = scope
+        }
+        // Only the SQL-built views are cached: folder and Work Item views also own the loaded events.
+        guard !isOnboardingPreviewEnabled, Self.canBuildSnapshotFromSQL(for: request) else { return }
+        snapshotCache.store(.init(
+            key: .init(scope: scope, request: request, calendarMonthStart: pair.calendarMonthStart),
+            pair: pair,
+            unfilteredScope: appliedUnfilteredScope
+        ))
+    }
+
+    private func showCachedSnapshot() {
+        guard hasRebuiltSnapshot, !isOnboardingPreviewEnabled, selectedSessionID == nil else { return }
+        let request = snapshotBuildRequest()
+        let key = TokenUsageDashboardSnapshotCache.Key(
+            scope: selectionScope, request: request, calendarMonthStart: calendarMonthStart
+        )
+        guard let entry = snapshotCache.entry(for: key) else { return }
+        events = []
+        loadedEventsDateRange = nil
+        appliedSnapshotDataRevision = nil
+        appliedUnfilteredScope = entry.unfilteredScope
+        snapshotInputScope = request.inputScope
+        snapshot = entry.pair.filtered
+        unfilteredSnapshot = entry.pair.unfiltered
+        appliedSelectionScope = key.scope
+    }
+
     func clearPreview(for scope: TokenUsageClearScope) -> TokenUsageClearPreview {
         let matchingEvents = events(matching: scope)
         let totalTokens = matchingEvents.reduce(0) { $0 + $1.totalTokens }
@@ -1327,6 +1433,7 @@ extension TokenUsageDashboardStore {
             }
             liveUpdateMarker = .empty
             isOnboardingPreviewEnabled = false
+            snapshotCache.removeAll()
             if selectedSessionID != nil,
                snapshot.selectedSession == nil || scope.id.contains(selectedSessionID ?? "") {
                 selectedSessionID = nil
@@ -1489,6 +1596,7 @@ extension TokenUsageDashboardStore {
                 }
                 self.applySnapshotPair(
                     pair,
+                    request: request,
                     loadedEvents: currentEvents,
                     inputScope: request.inputScope,
                     trackLiveUpdates: false,

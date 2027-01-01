@@ -61,7 +61,7 @@ struct TokenMeteringDashboardPeriodBar: View {
         let window = TokenMeteringDashboardHeadline.windowText(
             period: store.selectedPeriod,
             offset: store.periodOffset,
-            selectedDayTitle: store.snapshot.selectedCalendarDayTitle,
+            selectedDayTitle: store.selectedCalendarDayTitle,
             language: language
         )
         return HStack(spacing: 6) {

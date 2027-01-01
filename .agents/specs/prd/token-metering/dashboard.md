@@ -107,6 +107,12 @@
 - Developer-option "delete current scope" and its preview cover exactly the
   records the screen counts: the same period or day, tool, folder, Work Item,
   and tool visibility. Records of hidden tools are not part of the scope.
+- Headline and numbers always describe the same selection. After a period, tool,
+  folder, or date change, numbers of the previous selection are not shown under
+  the new title: a recently built result appears at once, otherwise numbers are
+  placeholders with a loading indicator, or a load-failed note if the read
+  fails. Automatic refresh of an unchanged selection never blanks the screen,
+  and a late result never replaces a newer selection.
 - Default token content includes all first-class local agent tools except those
   hidden by the user's visibility setting, regardless of local installation.
 - Installation eligibility is separate from token display. Legacy `unknown`,

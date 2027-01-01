@@ -156,6 +156,72 @@ final class TokenUsageDashboardSelectionTests: XCTestCase {
         XCTAssertEqual(usageStore.loadEvents().map(\.spanID), ["span_old_claude"])
     }
 
+    func testChangedSelectionHidesOldNumbersAndRevisitUsesCache() async throws {
+        let usageStore = makeStore()
+        try usageStore.replaceEvents([
+            Self.event("span_today", date: Date(), project: "project_a"),
+            Self.event("span_old", date: Date().addingTimeInterval(-90 * 86_400), project: "project_b")
+        ])
+        let store = makeDashboard(usageStore)
+        store.refreshAsync(trackLiveUpdates: false)
+        try await waitUntilLoaded(store)
+        XCTAssertFalse(store.isAwaitingSelection)
+        XCTAssertEqual(store.snapshot.eventCount, 1)
+
+        store.setSelectedPeriod(.all)
+        XCTAssertTrue(store.isAwaitingSelection)
+        try await waitUntilLoaded(store)
+        XCTAssertFalse(store.isAwaitingSelection)
+        XCTAssertEqual(store.snapshot.eventCount, 2)
+
+        // Back to a selection already built: its numbers are there before the refresh ends.
+        store.setSelectedPeriod(.today)
+        XCTAssertFalse(store.isAwaitingSelection)
+        XCTAssertEqual(store.snapshot.eventCount, 1)
+        try await waitUntilLoaded(store)
+
+        // Same selection, automatic refresh: nothing is hidden.
+        store.refreshAsync()
+        XCTAssertFalse(store.isAwaitingSelection)
+        try await waitUntilLoaded(store)
+
+        store.setSelectedPeriod(.all)
+        XCTAssertFalse(store.isAwaitingSelection)
+        XCTAssertEqual(store.snapshot.eventCount, 2)
+        try await waitUntilLoaded(store)
+
+        store.setSelectedProjectID("project_b")
+        XCTAssertTrue(store.isAwaitingSelection)
+        XCTAssertTrue(store.keepsFolderFilters)
+        try await waitUntilLoaded(store)
+        XCTAssertFalse(store.isAwaitingSelection)
+        XCTAssertEqual(store.snapshot.eventCount, 1)
+    }
+
+    func testRapidSelectionChangesEndOnTheLastSelection() async throws {
+        let fixture = try TokenUsageDashboardLargeFixture(eventCount: 20_000)
+        defer { fixture.remove() }
+        let store = makeDashboard(fixture.usageStore)
+        store.refreshAsync(trackLiveUpdates: false)
+        try await waitUntilLoaded(store)
+
+        store.setSelectedPeriod(.all)
+        store.setSelectedTool(.claude)
+        store.setSelectedPeriod(.sevenDays)
+        store.setSelectedPeriod(.all)
+        store.setSelectedTool(.codex)
+        XCTAssertTrue(store.isAwaitingSelection)
+        var mismatched = false
+        while store.isDashboardRefreshInProgress {
+            mismatched = mismatched || (!store.isAwaitingSelection && store.snapshot.eventCount != 10_000)
+            try await Task.sleep(nanoseconds: 2_000_000)
+        }
+        XCTAssertFalse(mismatched)
+        XCTAssertFalse(store.isAwaitingSelection)
+        XCTAssertEqual(store.snapshot.eventCount, 10_000)
+        XCTAssertEqual(store.appliedSelectionScope, store.selectionScope)
+    }
+
     private func makeStore() -> TokenUsageStore {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("DashboardSelection-\(UUID().uuidString)", isDirectory: true)

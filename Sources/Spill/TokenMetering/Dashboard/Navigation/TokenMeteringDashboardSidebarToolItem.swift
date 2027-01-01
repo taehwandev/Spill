@@ -135,6 +135,7 @@ struct TokenMeteringDashboardSidebarToolItem: View {
     private func usage(isLiveUpdated: Bool, isSelected: Bool, tint: Color) -> some View {
         HStack(spacing: 4) {
             Text(filter.detail)
+                .redacted(reason: store.isAwaitingSelection ? .placeholder : [])
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundStyle(isSelected ? tint : .primary)
                 .lineLimit(1)
@@ -148,7 +149,7 @@ struct TokenMeteringDashboardSidebarToolItem: View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.primary.opacity(0.065))
-                if filter.shareRatio > 0 {
+                if filter.shareRatio > 0, !store.isAwaitingSelection {
                     Capsule()
                         .fill(tint.opacity(isSelected ? 0.90 : 0.72))
                         .frame(width: max(3, geometry.size.width * CGFloat(min(1, filter.shareRatio))))
@@ -165,6 +166,7 @@ struct TokenMeteringDashboardSidebarToolItem: View {
         HStack(spacing: 6) {
             if let shareLabel = filter.shareLabel {
                 Text(TokenMeteringL10n.toolShareOfTotal(shareLabel, language: language))
+                    .redacted(reason: store.isAwaitingSelection ? .placeholder : [])
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 4)

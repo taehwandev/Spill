@@ -26,7 +26,7 @@ struct TokenMeteringDashboardTrendSection: View {
     }
 
     private var shouldShowTrendChart: Bool {
-        guard store.snapshot.selectedCalendarDayID == nil else {
+        guard store.selectedCalendarDayID == nil else {
             return false
         }
 

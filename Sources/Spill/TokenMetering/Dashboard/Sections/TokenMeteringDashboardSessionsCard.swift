@@ -41,6 +41,10 @@ struct TokenMeteringDashboardSessionsCard: View {
             header
 
             if showsPlaceholder {
+                // Choosing a folder keeps the choices in place while its items load.
+                if store.isAwaitingSelection && store.keepsFolderFilters {
+                    projectFilterBar
+                }
                 TokenMeteringDashboardLoadingSessionRows()
             } else if store.snapshot.sessions.isEmpty {
                 projectFilterBar
@@ -66,6 +70,7 @@ struct TokenMeteringDashboardSessionsCard: View {
             TokenMeteringInfoButton(title: t(.runsInfoTitle), detail: t(.runsInfoDetail))
             Spacer(minLength: 4)
             Text(TokenMeteringL10n.localEventsDetail(eventCount: store.snapshot.eventCount, language: language))
+                .redacted(reason: showsPlaceholder ? .placeholder : [])
                 .font(.system(size: 10, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)

@@ -91,12 +91,14 @@ struct TokenMeteringDashboardSidebar: View {
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     Text(filter.tokenValue ?? "")
+                        .redacted(reason: store.isAwaitingSelection ? .placeholder : [])
                         .font(.system(size: 11.5, weight: .bold, design: .monospaced))
                         .lineLimit(1)
                         .fixedSize()
                 }
 
                 Text(TokenMeteringL10n.localEventsDetail(eventCount: filter.eventCount ?? 0, language: language))
+                    .redacted(reason: store.isAwaitingSelection ? .placeholder : [])
                     .font(.system(size: 10, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)

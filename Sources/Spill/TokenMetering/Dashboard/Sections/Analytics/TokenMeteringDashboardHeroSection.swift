@@ -32,8 +32,8 @@ struct TokenMeteringDashboardHeroSection: View {
             TokenMeteringDashboardIOBar(
                 inputKPI: kpis.first(where: { $0.id == "input" }),
                 outputKPI: kpis.first(where: { $0.id == "output" }),
-                inputRatio: Double(rawInput) / allTokens,
-                outputRatio: Double(max(0, store.snapshot.totalTokens - rawInput)) / allTokens,
+                inputRatio: showsPlaceholder ? 0 : Double(rawInput) / allTokens,
+                outputRatio: showsPlaceholder ? 0 : Double(max(0, store.snapshot.totalTokens - rawInput)) / allTokens,
                 accent: accent,
                 marker: store.liveUpdateMarker,
                 isLiveUpdated: { store.isLiveUpdated($0) }
@@ -47,13 +47,13 @@ struct TokenMeteringDashboardHeroSection: View {
             store.snapshot.projectFilters.first(where: { $0.projectID == projectID })?.title
         }
         return TokenMeteringDashboardHeadline.title(
-            sessionTitle: store.snapshot.selectedSession?.title,
+            sessionTitle: store.isAwaitingSelection ? nil : store.snapshot.selectedSession?.title,
             tool: store.selectedTool,
             folderTitle: folderTitle,
             periodText: TokenMeteringDashboardHeadline.periodText(
                 period: store.selectedPeriod,
                 offset: store.periodOffset,
-                selectedDayTitle: store.snapshot.selectedCalendarDayTitle,
+                selectedDayTitle: store.selectedCalendarDayTitle,
                 language: language
             ),
             language: language
@@ -73,10 +73,15 @@ struct TokenMeteringDashboardHeroSection: View {
                     .truncationMode(.middle)
                     .help(headline)
                     .accessibilityAddTraits(.isHeader)
+                if store.isAwaitingSelection {
+                    selectionStatus
+                }
                 if let comparison, !showsPlaceholder {
                     TokenMeteringDashboardDeltaBadge(comparison: comparison)
                 }
             }
+            // The title already names the new selection; only its numbers wait.
+            .unredacted()
 
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(total?.value ?? "0")
@@ -102,6 +107,26 @@ struct TokenMeteringDashboardHeroSection: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var selectionStatus: some View {
+        if store.didFailToLoadSelection {
+            statusText(.selectionLoadFailed)
+        } else {
+            HStack(spacing: 4) {
+                ProgressView().controlSize(.mini)
+                statusText(.selectionLoading)
+            }
+        }
+    }
+
+    private func statusText(_ key: TokenMeteringTextKey) -> some View {
+        Text(t(key))
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .fixedSize()
     }
 
     /// Hidden while a Work Item is selected: its detail column lists both.

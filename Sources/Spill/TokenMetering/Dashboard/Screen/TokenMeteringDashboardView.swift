@@ -582,7 +582,7 @@ extension TokenMeteringDashboardView {
     }
 
     private var showsDashboardPlaceholder: Bool {
-        isDashboardLoading || showsEmptyDashboardOverlay
+        isDashboardLoading || showsEmptyDashboardOverlay || store.isAwaitingSelection
     }
 
     private var emptyDashboardGuide: some View {

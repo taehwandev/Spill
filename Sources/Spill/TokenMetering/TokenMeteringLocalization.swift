@@ -339,6 +339,8 @@ enum TokenMeteringTextKey: String {
     case privateUsageUploadKeyWrappingFailedMessage
 
     case clearFailed
+    case selectionLoading
+    case selectionLoadFailed
 }
 
 enum TokenMeteringL10n {

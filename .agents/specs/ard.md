@@ -707,6 +707,13 @@ Rules:
   view switches wholesale, in a single re-render, once the rebuilt snapshot for
   the newly selected scope lands. Workflow coverage, source-detail, and raw
   accounting rows remain cache-inclusive by design.
+- A change of selection (tool, period, period offset, date, folder) is different
+  from an input-scope rebuild: its title changes at once, so the applied
+  snapshot records the selection it was built for and values of another
+  selection are redacted. A bounded in-memory LRU of SQL-built snapshot pairs
+  serves revisits; onboarding changes and deletions clear it. While a selection
+  build is in flight, data-driven refreshes are deferred until it applies so
+  continuous ingestion cannot starve it. No timer or polling is involved.
 - `All` without period navigation is an unbounded date range on both the SQL and
   event-based paths. "Delete current scope" resolves a preview to an explicit
   span-id set using screen tool visibility, and deletes exactly those rows in one

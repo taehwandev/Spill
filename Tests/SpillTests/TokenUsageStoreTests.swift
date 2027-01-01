@@ -1400,7 +1400,7 @@ final class TokenUsageStoreTests: XCTestCase {
         XCTAssertFalse(dashboardView.contains("BarMark("))
         XCTAssertFalse(dashboardView.contains("SectorMark("))
         XCTAssertTrue(trendSection.contains("private var shouldShowTrendChart: Bool"))
-        XCTAssertTrue(trendSection.contains("guard store.snapshot.selectedCalendarDayID == nil else"))
+        XCTAssertTrue(trendSection.contains("guard store.selectedCalendarDayID == nil else"))
         XCTAssertTrue(trendSection.contains("case .sevenDays, .thirtyDays, .all:"))
         XCTAssertTrue(trendSection.contains("if shouldShowTrendChart"))
         XCTAssertTrue(trendSection.contains("store.snapshot.trendBuckets"))
