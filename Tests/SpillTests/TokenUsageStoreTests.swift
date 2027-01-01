@@ -5485,9 +5485,7 @@ final class TokenUsageStoreTests: XCTestCase {
     func testSQLOnlySnapshotFactoryMatchesExistingEventBasedSnapshot() throws {
         let store = TokenUsageStore(fileURL: temporaryEventsURL())
         let calendar = Calendar.autoupdatingCurrent
-        // Fixed: the SQL path leaves "All" unbounded while the event path cuts it
-        // at the current year, so the comparison only holds within one year.
-        let now = Self.fixtureNow
+        let now = Date()
         let today = ISO8601DateFormatter.tokenUsage.string(from: now)
         let yesterday = ISO8601DateFormatter.tokenUsage.string(
             from: calendar.date(byAdding: .day, value: -1, to: now) ?? now
@@ -7456,7 +7454,7 @@ final class TokenUsageStoreTests: XCTestCase {
             createdAt: "2026-06-05T00:01:00.000Z"
         )
 
-        let snapshot = TokenUsageDashboardSnapshot(events: [olderLarge, newerSmall, sameLatestMoreTokens], now: Self.fixtureNow)
+        let snapshot = TokenUsageDashboardSnapshot(events: [olderLarge, newerSmall, sameLatestMoreTokens])
 
         XCTAssertEqual(
             snapshot.sessions.map(\.title),
@@ -7484,10 +7482,10 @@ final class TokenUsageStoreTests: XCTestCase {
             model: "model-second",
             createdAt: "2026-06-05T00:01:00.000Z"
         )
-        let initial = TokenUsageDashboardSnapshot(events: [first, second], now: Self.fixtureNow)
+        let initial = TokenUsageDashboardSnapshot(events: [first, second])
         XCTAssertNil(initial.selectedSession)
         let selectedID = try! XCTUnwrap(initial.sessions.first { $0.title == "Analysis - Plan" }?.id)
-        let selected = TokenUsageDashboardSnapshot(events: [first, second], selectedSessionID: selectedID, now: Self.fixtureNow)
+        let selected = TokenUsageDashboardSnapshot(events: [first, second], selectedSessionID: selectedID)
 
         XCTAssertEqual(selected.selectedSession?.id, selectedID)
         XCTAssertEqual(selected.selectedSession?.title, "Analysis - Plan")
@@ -7517,14 +7515,14 @@ final class TokenUsageStoreTests: XCTestCase {
             model: "claude-model",
             createdAt: "2026-06-05T00:01:00.000Z"
         )
-        let initial = TokenUsageDashboardSnapshot(events: [codex, claude], now: Self.fixtureNow)
+        let initial = TokenUsageDashboardSnapshot(events: [codex, claude])
         let session = try! XCTUnwrap(initial.sessions.first)
 
         XCTAssertEqual(initial.sessions.count, 1)
         XCTAssertEqual(session.title, "Code generation - Implement")
         XCTAssertEqual(session.eventCount, 2)
 
-        let selected = TokenUsageDashboardSnapshot(events: [codex, claude], selectedSessionID: session.id, now: Self.fixtureNow)
+        let selected = TokenUsageDashboardSnapshot(events: [codex, claude], selectedSessionID: session.id)
         XCTAssertEqual(selected.eventCount, 2)
         XCTAssertEqual(selected.totalTokens, 150)
         XCTAssertEqual(selected.toolRows.map(\.title), ["Codex", "Claude"])
@@ -7552,14 +7550,14 @@ final class TokenUsageStoreTests: XCTestCase {
             model: "project-second-model",
             createdAt: "2026-06-05T00:01:00.000Z"
         )
-        let initial = TokenUsageDashboardSnapshot(events: [first, second], now: Self.fixtureNow)
+        let initial = TokenUsageDashboardSnapshot(events: [first, second])
 
         XCTAssertEqual(initial.sessions.count, 2)
         XCTAssertEqual(Set(initial.sessions.map { $0.id }).count, 2)
         XCTAssertEqual(Set(initial.sessions.map { $0.title }), ["Code generation - Implement"])
 
         let selectedID = try! XCTUnwrap(initial.sessions.first?.id)
-        let selected = TokenUsageDashboardSnapshot(events: [first, second], selectedSessionID: selectedID, now: Self.fixtureNow)
+        let selected = TokenUsageDashboardSnapshot(events: [first, second], selectedSessionID: selectedID)
 
         XCTAssertEqual(selected.eventCount, 1)
         XCTAssertEqual(selected.totalTokens, 50)
@@ -7587,7 +7585,7 @@ final class TokenUsageStoreTests: XCTestCase {
             createdAt: "2026-06-05T00:01:00.000Z"
         )
 
-        let initial = TokenUsageDashboardSnapshot(events: [first, second], language: .english, now: Self.fixtureNow)
+        let initial = TokenUsageDashboardSnapshot(events: [first, second], language: .english)
         XCTAssertEqual(initial.projectFilters.map(\.title), ["All folders", "Folder aaaaaaaa", "Folder bbbbbbbb"])
         XCTAssertEqual(initial.projectFilters.first?.isSelected, true)
         XCTAssertEqual(Set(initial.sessions.map(\.projectTitle)), ["Folder aaaaaaaa", "Folder bbbbbbbb"])
@@ -7595,8 +7593,7 @@ final class TokenUsageStoreTests: XCTestCase {
         let filtered = TokenUsageDashboardSnapshot(
             events: [first, second],
             selectedProjectID: "project_aaaaaaaaaaaa5aaaaaaa9aaaaaaaaaaa",
-            language: .english,
-            now: Self.fixtureNow
+            language: .english
         )
 
         XCTAssertEqual(filtered.selectedProjectID, "project_aaaaaaaaaaaa5aaaaaaa9aaaaaaaaaaa")
@@ -7637,8 +7634,7 @@ final class TokenUsageStoreTests: XCTestCase {
         let filtered = TokenUsageDashboardSnapshot(
             events: [codexProjectA, claudeProjectB, antigravityProjectB],
             selectedProjectID: projectB,
-            language: .english,
-            now: Self.fixtureNow
+            language: .english
         )
 
         XCTAssertEqual(filtered.totalTokens, 530)
@@ -7861,10 +7857,6 @@ final class TokenUsageStoreTests: XCTestCase {
         XCTAssertEqual(snapshot.trendBuckets.first { $0.id == "2026-03" }?.ratio ?? -1, 1.0, accuracy: 0.0001)
         XCTAssertTrue(snapshot.trendBuckets.first { $0.id == "2026-03" }?.title.contains("Mar") == true)
     }
-
-    /// Reference time for fixtures dated 2026-06-05: the "All" period is the
-    /// current calendar year, so these snapshots must not follow the wall clock.
-    private static let fixtureNow = Date(timeIntervalSince1970: 1_780_704_000)
 
     private static func safeEvent(
         aiTool: TokenUsageAITool = .codex,

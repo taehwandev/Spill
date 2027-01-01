@@ -102,6 +102,11 @@
 ## Dashboard UX Requirements
 
 - Default time range is `Today`, with explicit `7 days`, `30 days`, and `All` controls.
+- `All` means the whole stored history. Navigating to a previous or next window
+  of `All` still shows one calendar year.
+- Developer-option "delete current scope" and its preview cover exactly the
+  records the screen counts: the same period or day, tool, folder, Work Item,
+  and tool visibility. Records of hidden tools are not part of the scope.
 - Default token content includes all first-class local agent tools except those
   hidden by the user's visibility setting, regardless of local installation.
 - Installation eligibility is separate from token display. Legacy `unknown`,

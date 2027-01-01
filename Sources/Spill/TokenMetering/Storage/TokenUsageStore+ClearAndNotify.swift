@@ -46,6 +46,39 @@ extension TokenUsageStore {
         postEventsDidChange()
     }
 
+    /// Deletes exactly these records in one transaction and leaves every other row,
+    /// including ones the event decoder would skip, untouched.
+    func deleteEvents(spanIDs: Set<String>) throws {
+        guard !spanIDs.isEmpty else {
+            return
+        }
+
+        try lock.withLock {
+            let database = try openDatabase()
+            defer { sqlite3_close(database) }
+            _ = try migrateLegacyJSONEventsIfNeeded(database: database)
+
+            var statement: OpaquePointer?
+            guard sqlite3_prepare_v2(database, "DELETE FROM token_usage_events WHERE span_id = ?", -1, &statement, nil) == SQLITE_OK,
+                  let statement
+            else {
+                throw TokenUsageStoreError.databaseWriteFailed
+            }
+            defer { sqlite3_finalize(statement) }
+
+            try withTransaction(.immediate, database: database) {
+                for spanID in spanIDs {
+                    sqlite3_bind_text(statement, 1, spanID, -1, SQLITE_TRANSIENT)
+                    guard sqlite3_step(statement) == SQLITE_DONE, sqlite3_reset(statement) == SQLITE_OK else {
+                        throw TokenUsageStoreError.databaseWriteFailed
+                    }
+                }
+            }
+            try removeLegacyEventsFileWithoutLock()
+        }
+        postEventsDidChange()
+    }
+
     func clearEvents(for aiTools: [TokenUsageAITool]) throws {
         let toolValues = aiTools.map(\.rawValue)
         guard !toolValues.isEmpty else {

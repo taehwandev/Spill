@@ -1,0 +1,173 @@
+import Foundation
+import XCTest
+@testable import Spill
+
+/// Temporary stores only: screen scope, delete scope and selection changes.
+@MainActor
+final class TokenUsageDashboardSelectionTests: XCTestCase {
+    private var directories: [URL] = []
+
+    override func tearDown() async throws {
+        directories.forEach { try? FileManager.default.removeItem(at: $0) }
+        directories = []
+    }
+
+    func testAllHasNoBoundsWhileNavigatedYearsStayCalendarYears() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Seoul"))
+        func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour)))
+        }
+        for now in [try date(2026, 12, 31, 23), try date(2027, 1, 1)] {
+            let all = TokenUsageDashboardSnapshot.cutoffDateRange(
+                for: .all, periodOffset: 0, now: now, calendar: calendar
+            )
+            XCTAssertNil(all.start)
+            XCTAssertNil(all.end)
+        }
+        let previous = TokenUsageDashboardSnapshot.cutoffDateRange(
+            for: .all, periodOffset: -1, now: try date(2027, 1, 1), calendar: calendar
+        )
+        XCTAssertEqual(previous.start, try date(2026, 1, 1))
+        XCTAssertEqual(previous.end, try date(2027, 1, 1))
+    }
+
+    func testDeletePreviewScreenAndDeletedRecordsAgreeAcrossTheYearBoundary() async throws {
+        let calendar = localCalendar()
+        let year = calendar.component(.year, from: Date())
+        let newYear = try XCTUnwrap(calendar.date(from: DateComponents(year: year, month: 1, day: 1)))
+        let lastYearEve = newYear.addingTimeInterval(-1)
+        let firstSecond = newYear.addingTimeInterval(1)
+        let older = newYear.addingTimeInterval(-500 * 86_400)
+        var events: [TokenUsageEvent] = []
+        for (dateIndex, date) in [older, lastYearEve, firstSecond].enumerated() {
+            for (toolIndex, tool) in [TokenUsageAITool.codex, .claude].enumerated() {
+                for project in ["project_a", "project_b"] {
+                    events.append(Self.event(
+                        "span_\(dateIndex)_\(toolIndex)_\(project)", date: date, tool: tool, project: project
+                    ))
+                }
+            }
+        }
+        let lastYearEveID = TokenUsageDashboardSnapshot.dayID(for: lastYearEve, calendar: calendar)
+        let workItemID = TokenUsageDashboardSnapshot.workItemID(for: events[4], calendar: calendar)
+
+        struct Case {
+            let name: String
+            var tool: TokenUsageAITool?
+            var period: TokenUsageDashboardPeriod = .all
+            var offset = 0
+            var day: String?
+            var project: String?
+            var session: String?
+            let expected: Int
+        }
+        let cases = [
+            Case(name: "all history", expected: 12),
+            Case(name: "tool", tool: .claude, expected: 6),
+            Case(name: "folder", project: "project_a", expected: 6),
+            Case(name: "tool and folder", tool: .codex, project: "project_b", expected: 3),
+            Case(name: "work item", session: workItemID, expected: 2),
+            Case(name: "tool and work item", tool: .codex, session: workItemID, expected: 1),
+            Case(name: "date", day: lastYearEveID, expected: 4),
+            Case(name: "date, tool, folder", tool: .claude, day: lastYearEveID, project: "project_a", expected: 1),
+            Case(name: "previous year", offset: -1, expected: older >= calendar.date(byAdding: .year, value: -1, to: newYear)! ? 8 : 4)
+        ]
+
+        for item in cases {
+            let usageStore = makeStore()
+            try usageStore.replaceEvents(events)
+            let store = makeDashboard(usageStore)
+            store.restoreFilters(DashboardRestoredFilters(
+                tool: item.tool?.rawValue, period: item.period.rawValue, offset: item.offset,
+                day: item.day, project: item.project, session: item.session, month: nil
+            ))
+            store.refreshAsync(trackLiveUpdates: false)
+            try await waitUntilLoaded(store)
+            XCTAssertEqual(store.snapshot.eventCount, item.expected, item.name)
+
+            let preview = store.clearPreview(for: .currentScope)
+            XCTAssertEqual(preview.eventCount, item.expected, item.name)
+            XCTAssertEqual(preview.totalTokens, store.snapshot.totalTokens, item.name)
+
+            store.clearEvents(preview)
+            let remaining = Set(usageStore.loadEvents().map(\.spanID))
+            XCTAssertEqual(remaining.count, events.count - item.expected, item.name)
+            XCTAssertTrue(remaining.isDisjoint(with: preview.spanIDs), item.name)
+        }
+    }
+
+    func testPeriodAllDeleteCoversEveryYearAndKeepsHiddenTools() async throws {
+        let usageStore = makeStore()
+        let older = Date().addingTimeInterval(-800 * 86_400)
+        try usageStore.replaceEvents([
+            Self.event("span_old_codex", date: older, tool: .codex),
+            Self.event("span_new_codex", date: Date(), tool: .codex),
+            Self.event("span_old_claude", date: older, tool: .claude)
+        ])
+        let store = makeDashboard(usageStore)
+        store.setVisibleAITools([.codex])
+        store.setSelectedPeriod(.all)
+        try await waitUntilLoaded(store)
+
+        let preview = store.clearPreview(for: .period(.all))
+        XCTAssertEqual(preview.eventCount, 2)
+        XCTAssertEqual(preview.eventCount, store.snapshot.eventCount)
+        store.clearEvents(preview)
+        XCTAssertEqual(usageStore.loadEvents().map(\.spanID), ["span_old_claude"])
+    }
+
+    private func makeStore() -> TokenUsageStore {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DashboardSelection-\(UUID().uuidString)", isDirectory: true)
+        directories.append(directory)
+        return TokenUsageStore(fileURL: directory.appendingPathComponent("events.json"))
+    }
+
+    private func makeDashboard(_ usageStore: TokenUsageStore) -> TokenUsageDashboardStore {
+        TokenUsageDashboardStore(
+            usageStore: usageStore, loadsInitialPanelSummary: false,
+            notificationCenter: NotificationCenter(), distributedNotificationCenter: NotificationCenter()
+        )
+    }
+
+    private func localCalendar() -> Calendar {
+        var calendar = Calendar.autoupdatingCurrent
+        calendar.firstWeekday = 1
+        return calendar
+    }
+
+    private func waitUntilLoaded(_ store: TokenUsageDashboardStore) async throws {
+        let deadline = ProcessInfo.processInfo.systemUptime + 30
+        while store.isDashboardRefreshInProgress || store.loadState != .loaded {
+            guard ProcessInfo.processInfo.systemUptime < deadline else {
+                XCTFail("Dashboard refresh did not finish")
+                return
+            }
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+    }
+
+    private static func event(
+        _ spanID: String,
+        date: Date,
+        tool: TokenUsageAITool = .codex,
+        project: String = "project_a",
+        run: String = "run_selection",
+        task: TokenUsageTaskType = .testing,
+        tokens: Int = 150
+    ) -> TokenUsageEvent {
+        TokenUsageEvent(
+            schemaVersion: 1, deviceID: "device_fixture", projectID: project,
+            artifactID: "artifact_fixture", runID: run, spanID: spanID,
+            aiTool: tool, taskType: task, stage: .verify, model: "fixture-model",
+            inputTokens: tokens - 50, outputTokens: 50, totalTokens: tokens,
+            tokenBreakdown: TokenUsageBreakdown(
+                system: 0, user: 0, history: 0, repoContext: 0, toolOutput: 0,
+                generatedOutput: 0, unknown: tokens
+            ),
+            tokenAccounting: nil, latencyMS: 10,
+            createdAt: ISO8601DateFormatter.tokenUsage.string(from: date)
+        )
+    }
+}

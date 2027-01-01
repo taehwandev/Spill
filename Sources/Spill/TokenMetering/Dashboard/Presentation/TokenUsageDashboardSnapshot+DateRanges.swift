@@ -43,6 +43,10 @@ extension TokenUsageDashboardSnapshot {
             let targetEnd = calendar.date(byAdding: .day, value: 30, to: targetStart) ?? now
             return DateRange(start: targetStart, end: targetEnd)
         case .all:
+            // "All" is the whole history; only a navigated window is one calendar year.
+            guard periodOffset != 0 else {
+                return DateRange(start: nil, end: nil)
+            }
             let nowYear = calendar.component(.year, from: now)
             let targetYear = nowYear + periodOffset
             var startComponents = DateComponents()
@@ -63,9 +67,6 @@ extension TokenUsageDashboardSnapshot {
             endComponents.minute = 0
             endComponents.second = 0
             let targetEnd = calendar.date(from: endComponents) ?? now
-            if periodOffset == 0 {
-                return DateRange(start: targetStart, end: nil)
-            }
             let resolvedEnd = targetEnd > now ? now : targetEnd
             return DateRange(start: targetStart, end: resolvedEnd)
         }

@@ -3,7 +3,6 @@ import SwiftUI
 
 private struct TokenUsageClearRequest: Identifiable {
     let id = UUID()
-    let scope: TokenUsageClearScope
     let preview: TokenUsageClearPreview
 }
 
@@ -134,7 +133,7 @@ struct TokenMeteringDashboardView: View {
                 pendingClearRequest = nil
             }
             Button(t(.deleteTokenDataConfirm), role: .destructive) {
-                store.clearEvents(in: request.scope)
+                store.clearEvents(request.preview)
                 pendingClearRequest = nil
             }
         } message: { request in
@@ -603,7 +602,7 @@ extension TokenMeteringDashboardView {
         guard preview.hasEvents else {
             return
         }
-        pendingClearRequest = TokenUsageClearRequest(scope: scope, preview: preview)
+        pendingClearRequest = TokenUsageClearRequest(preview: preview)
     }
 
     private var isPrivateUsageUploadActive: Bool {

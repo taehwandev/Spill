@@ -1304,11 +1304,18 @@ extension TokenUsageDashboardStore {
         return TokenUsageClearPreview(
             scopeTitle: scopeTitle(for: scope),
             eventCount: matchingEvents.count,
-            totalTokens: totalTokens
+            totalTokens: totalTokens,
+            scope: scope,
+            spanIDs: scope == .all ? [] : Set(matchingEvents.map(\.spanID))
         )
     }
 
     func clearEvents(in scope: TokenUsageClearScope) {
+        clearEvents(clearPreview(for: scope))
+    }
+
+    func clearEvents(_ preview: TokenUsageClearPreview) {
+        let scope = preview.scope
         guard SpillBuildOptions.developerOptionsEnabled else {
             return
         }
@@ -1316,13 +1323,7 @@ extension TokenUsageDashboardStore {
             if scope == .all {
                 try usageStore.clearEvents()
             } else {
-                // A fresh, complete load -- not the cached `events` property, which can be empty
-                // even with real data present (see events(matching:) above for why trusting it
-                // here would risk wiping the store instead of narrowing it).
-                let allEvents = usageStore.loadEvents()
-                let matchingSpanIDs = Set(events(matching: scope).map(\.spanID))
-                let remainingEvents = allEvents.filter { !matchingSpanIDs.contains($0.spanID) }
-                try usageStore.replaceEvents(remainingEvents)
+                try usageStore.deleteEvents(spanIDs: preview.spanIDs)
             }
             liveUpdateMarker = .empty
             isOnboardingPreviewEnabled = false
@@ -1342,13 +1343,16 @@ extension TokenUsageDashboardStore {
         let now = Date()
         var calendar = Calendar.autoupdatingCurrent
         calendar.firstWeekday = 1
-        // Deliberately a fresh, complete load rather than the cached `events` property: clearing
-        // is destructive (clearEvents(in:) below replaces the whole store with whatever this
-        // function excludes), and `events` can be empty even with real data present -- the
-        // SQL-only refresh path (canBuildSnapshotFromSQL) never populates it. Trusting a stale
-        // empty cache here would compute an empty "remaining" set and wipe the store.
+        // Deliberately a fresh, complete load rather than the cached `events` property, which
+        // can be empty even with real data present -- the SQL-only refresh path
+        // (canBuildSnapshotFromSQL) never populates it.
         let allEvents = usageStore.loadEvents()
-        let dashboardEvents = allEvents.filter { $0.aiTool.isDashboardTool }
+        // Narrow to the tools the screen counts: hidden tools are never deleted from here.
+        let request = snapshotBuildRequest()
+        let dashboardEvents = allEvents.filter { event in
+            (request.showAdvancedTools || event.aiTool.isDashboardTool)
+                && (request.visibleAITools?.contains(event.aiTool) ?? true)
+        }
 
         switch scope {
         case .all:
@@ -1385,7 +1389,8 @@ extension TokenUsageDashboardStore {
             )
         case let .workItem(id):
             return dashboardEvents.filter {
-                TokenUsageDashboardSnapshot.workItemID(for: $0, calendar: calendar) == id
+                (selectedTool == nil || $0.aiTool == selectedTool)
+                    && TokenUsageDashboardSnapshot.workItemID(for: $0, calendar: calendar) == id
             }
         }
     }

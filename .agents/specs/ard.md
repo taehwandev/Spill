@@ -707,6 +707,10 @@ Rules:
   view switches wholesale, in a single re-render, once the rebuilt snapshot for
   the newly selected scope lands. Workflow coverage, source-detail, and raw
   accounting rows remain cache-inclusive by design.
+- `All` without period navigation is an unbounded date range on both the SQL and
+  event-based paths. "Delete current scope" resolves a preview to an explicit
+  span-id set using screen tool visibility, and deletes exactly those rows in one
+  transaction; it does not rewrite the remaining history.
 - Runtime importers preserve pricing-relevant token accounting separately from
   the strict usage event JSON. The strict event schema remains limited to raw
   `input_tokens`, `output_tokens`, `total_tokens`, and `token_breakdown`.
