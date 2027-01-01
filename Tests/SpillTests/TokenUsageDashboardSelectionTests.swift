@@ -32,6 +32,45 @@ final class TokenUsageDashboardSelectionTests: XCTestCase {
         XCTAssertEqual(previous.end, try date(2027, 1, 1))
     }
 
+    func testStreamedWorkItemsMatchTheEventPathAcrossYearsRunsAndMidnight() throws {
+        let usageStore = makeStore()
+        let calendar = localCalendar()
+        let now = Date()
+        var events: [TokenUsageEvent] = []
+        for index in 0..<400 {
+            // Steps of 53 minutes cross local midnights; every fifth record is over a year old.
+            let age = TimeInterval(index * 53 * 60 + (index % 5 == 0 ? 400 * 86_400 : 0))
+            events.append(Self.event(
+                "span_stream_\(index)",
+                date: now.addingTimeInterval(-age),
+                tool: index % 3 == 0 ? .claude : .codex,
+                project: "project_\(index % 4)",
+                run: "run_stream_\(index % 37)",
+                task: index % 2 == 0 ? .testing : .debugging,
+                tokens: 100 + index
+            ))
+        }
+        try usageStore.replaceEvents(events)
+
+        for tool in [nil, TokenUsageAITool.codex] {
+            let sql = try XCTUnwrap(TokenUsageDashboardSnapshot.buildFromSQLAggregates(
+                usageStore: usageStore, selectedTool: tool, selectedPeriod: .all,
+                language: .english, now: now, calendar: calendar
+            ))
+            let expected = TokenUsageDashboardSnapshot(
+                events: usageStore.loadEvents(), selectedTool: tool, selectedPeriod: .all,
+                language: .english, now: now, calendar: calendar
+            )
+            XCTAssertEqual(sql.eventCount, tool == nil ? 400 : expected.eventCount)
+            XCTAssertEqual(sql.totalTokens, expected.totalTokens)
+            XCTAssertEqual(sql.sessions, expected.sessions)
+            XCTAssertEqual(sql.projectFilters, expected.projectFilters)
+            XCTAssertEqual(sql.toolFilters, expected.toolFilters)
+            XCTAssertEqual(sql.taskRows, expected.taskRows)
+            XCTAssertEqual(sql.trendBuckets, expected.trendBuckets)
+        }
+    }
+
     func testDeletePreviewScreenAndDeletedRecordsAgreeAcrossTheYearBoundary() async throws {
         let calendar = localCalendar()
         let year = calendar.component(.year, from: Date())

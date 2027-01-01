@@ -24,7 +24,9 @@ extension TokenUsageStore {
     /// Local day boundaries still come from the app's real Calendar in Swift; SQL only sums
     /// within quarter-hour UTC slices, which never straddle a local midnight. Grouping by
     /// (project_id, task_type, stage, day bucket) happens in TokenUsageDashboardSnapshot.
-    func loadSessionSourceRows(
+    /// Rows are handed over as they are read: a long history has far more slices than
+    /// work items, so callers that only need the work items never hold them all.
+    func forEachSessionSourceRow(
         startingAt startDate: Date? = nil,
         endingBefore endDate: Date? = nil,
         dashboardToolsOnly: Bool,
@@ -33,8 +35,9 @@ extension TokenUsageStore {
         projectID: String? = nil,
         calendar: Calendar,
         database: OpaquePointer,
-        failureObserver: TokenUsageQueryFailureObserver? = nil
-    ) -> [TokenUsageDashboardSessionSourceRow] {
+        failureObserver: TokenUsageQueryFailureObserver? = nil,
+        _ body: (TokenUsageDashboardSessionSourceRow) -> Void
+    ) {
         var conditions = [String]()
         if startDate != nil, endDate != nil {
             conditions.append("created_at >= ? AND created_at < ?")
@@ -67,7 +70,7 @@ extension TokenUsageStore {
               let statement
         else {
             failureObserver?.markFailure()
-            return []
+            return
         }
         defer { sqlite3_finalize(statement) }
 
@@ -85,46 +88,47 @@ extension TokenUsageStore {
             bindIndex += 1
         }
 
-        var rows = [TokenUsageDashboardSessionSourceRow]()
         var stepResult = sqlite3_step(statement)
         while stepResult == SQLITE_ROW {
             defer { stepResult = sqlite3_step(statement) }
-            guard let projectIDText = Self.columnString(statement, 0),
-                  let taskTypeText = Self.columnString(statement, 1),
-                  let stageText = Self.columnString(statement, 2),
-                  let runIDText = Self.columnString(statement, 3),
-                  let createdAtText = Self.columnString(statement, 4),
-                  // Mirrors event(from:)'s guard: a row with a task_type/stage slug that no
-                  // longer parses is skipped, exactly like the full-event read path.
-                  let taskType = TokenUsageTaskType(rawValue: taskTypeText),
-                  let stage = TokenUsageStage(rawValue: stageText)
-            else {
-                continue
+            // Calendar lookups autorelease; drain per row so a long scan stays flat.
+            autoreleasepool {
+                guard let projectIDText = Self.columnString(statement, 0),
+                      let taskTypeText = Self.columnString(statement, 1),
+                      let stageText = Self.columnString(statement, 2),
+                      let runIDText = Self.columnString(statement, 3),
+                      let createdAtText = Self.columnString(statement, 4),
+                      // Mirrors event(from:)'s guard: a row with a task_type/stage slug that no
+                      // longer parses is skipped, exactly like the full-event read path.
+                      let taskType = TokenUsageTaskType(rawValue: taskTypeText),
+                      let stage = TokenUsageStage(rawValue: stageText)
+                else {
+                    return
+                }
+
+                let parsedDate = ISO8601DateFormatter.parseTokenUsageDate(from: createdAtText)
+                let dayBucket = parsedDate.map {
+                    TokenUsageDashboardSnapshot.dayID(for: $0, calendar: calendar)
+                } ?? String(createdAtText.prefix(10))
+
+                body(TokenUsageDashboardSessionSourceRow(
+                    projectID: projectIDText,
+                    taskType: taskType,
+                    stage: stage,
+                    runID: runIDText,
+                    rawCreatedAt: createdAtText,
+                    createdAt: parsedDate,
+                    dayBucket: dayBucket,
+                    eventCount: Int(sqlite3_column_int64(statement, 8)),
+                    totalTokens: Int(sqlite3_column_int64(statement, 5)),
+                    freshTokens: Int(sqlite3_column_int64(statement, 6)),
+                    latencyMS: Int(sqlite3_column_int64(statement, 7))
+                ))
             }
-
-            let parsedDate = ISO8601DateFormatter.parseTokenUsageDate(from: createdAtText)
-            let dayBucket = parsedDate.map {
-                TokenUsageDashboardSnapshot.dayID(for: $0, calendar: calendar)
-            } ?? String(createdAtText.prefix(10))
-
-            rows.append(TokenUsageDashboardSessionSourceRow(
-                projectID: projectIDText,
-                taskType: taskType,
-                stage: stage,
-                runID: runIDText,
-                rawCreatedAt: createdAtText,
-                createdAt: parsedDate,
-                dayBucket: dayBucket,
-                eventCount: Int(sqlite3_column_int64(statement, 8)),
-                totalTokens: Int(sqlite3_column_int64(statement, 5)),
-                freshTokens: Int(sqlite3_column_int64(statement, 6)),
-                latencyMS: Int(sqlite3_column_int64(statement, 7))
-            ))
         }
         if stepResult != SQLITE_DONE {
             failureObserver?.markFailure()
         }
-        return rows
     }
 
     /// Groups normalized `YYYY-MM-DDTHH:MM:SS.sssZ` timestamps by quarter hour; any other
@@ -147,7 +151,8 @@ extension TokenUsageStore {
         failureObserver: TokenUsageQueryFailureObserver? = nil
     ) -> [TokenUsageDashboardSessionSourceRow] {
         withDatabaseConnection(database, default: []) { database in
-            loadSessionSourceRows(
+            var rows = [TokenUsageDashboardSessionSourceRow]()
+            forEachSessionSourceRow(
                 startingAt: startDate,
                 endingBefore: endDate,
                 dashboardToolsOnly: dashboardToolsOnly,
@@ -157,7 +162,8 @@ extension TokenUsageStore {
                 calendar: calendar,
                 database: database,
                 failureObserver: failureObserver
-            )
+            ) { rows.append($0) }
+            return rows
         }
     }
 }

@@ -711,6 +711,11 @@ Rules:
   event-based paths. "Delete current scope" resolves a preview to an explicit
   span-id set using screen tool visibility, and deletes exactly those rows in one
   transaction; it does not rewrite the remaining history.
+- Work Item rows of the SQL path are accumulated while source rows are read, so
+  the intermediate source-row array is not held. The folder filter bar builds
+  its buttons lazily: a long history holds thousands of folders. Folder and Work
+  Item selections still use the event-based path, which loads the selected
+  period's events into memory.
 - Runtime importers preserve pricing-relevant token accounting separately from
   the strict usage event JSON. The strict event schema remains limited to raw
   `input_tokens`, `output_tokens`, `total_tokens`, and `token_breakdown`.

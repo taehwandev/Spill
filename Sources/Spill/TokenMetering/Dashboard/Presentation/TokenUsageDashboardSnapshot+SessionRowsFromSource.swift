@@ -1,14 +1,34 @@
 import Foundation
 
-extension TokenUsageDashboardSnapshot {
-    /// Mirrors sessionRows(events:...) in TokenUsageDashboardSnapshot+Aggregation.swift exactly,
-    /// but groups TokenUsageDashboardSessionSourceRow (a narrow SQL projection) instead of full
-    /// TokenUsageDashboardParsedEvent/TokenUsageEvent values, so a caller that only needs the
-    /// work-item/session list doesn't have to hold every event's full token breakdown, accounting,
-    /// and identifier fields in memory. Any change to the grouping, sort, or formatting rules here
-    /// must be mirrored in the other function (and vice versa) until one replaces the other.
-    static func sessionRows(
-        sourceRows: [TokenUsageDashboardSessionSourceRow],
+/// Folds SQL source rows into work items one row at a time, so memory follows the number
+/// of work items rather than the number of (run, quarter hour) slices behind them.
+struct TokenUsageDashboardSessionAccumulator {
+    fileprivate struct Group {
+        var totalTokens = 0
+        var freshTokens = 0
+        var latencyMS = 0
+        var eventCount = 0
+        var latestDate: Date?
+        var latestRawCreatedAt = ""
+        var runIDs = Set<String>()
+    }
+
+    private var groups = [TokenUsageDashboardWorkItemKey: Group]()
+
+    mutating func add(_ row: TokenUsageDashboardSessionSourceRow) {
+        let key = TokenUsageDashboardWorkItemKey(
+            projectID: row.projectID,
+            taskType: row.taskType,
+            stage: row.stage,
+            dayBucket: row.dayBucket
+        )
+        groups[key, default: Group()].add(row)
+    }
+
+    /// Mirrors sessionRows(events:...) in TokenUsageDashboardSnapshot+Aggregation.swift exactly.
+    /// Any change to the grouping, sort, or formatting rules here must be mirrored in the other
+    /// function (and vice versa) until one replaces the other.
+    func rows(
         inputScope: TokenUsageInputScope,
         language: TokenMeteringLanguage,
         localAliases: [String: String],
@@ -17,50 +37,41 @@ extension TokenUsageDashboardSnapshot {
         locale: Locale,
         timeZone: TimeZone
     ) -> [TokenUsageDashboardSessionRow] {
-        Dictionary(grouping: sourceRows) { row in
-            TokenUsageDashboardWorkItemKey(
-                projectID: row.projectID,
-                taskType: row.taskType,
-                stage: row.stage,
-                dayBucket: row.dayBucket
-            )
-        }
-            .map { key, groupedRows in
-                let totalT = groupedRows.reduce(0) {
-                    $0 + (inputScope == .includeCache ? $1.totalTokens : $1.freshTokens)
-                }
-                let latency = groupedRows.reduce(0) { $0 + $1.latencyMS }
-                let spanCount = groupedRows.reduce(0) { $0 + $1.eventCount }
-                let latestDate = groupedRows.compactMap(\.createdAt).max()
-                let latestRaw = latestDate.map { ISO8601DateFormatter.tokenUsage.string(from: $0) }
-                    ?? groupedRows.map(\.rawCreatedAt).max()
-                    ?? "unknown"
-                let latestDisplay = latestDate.map {
-                    Self.formatLocalTimestamp($0, now: now, calendar: calendar, locale: locale, timeZone: timeZone)
-                } ?? latestRaw
-                let runIDs = Set(groupedRows.map(\.runID))
+        groups
+            .map { key, group in
+                autoreleasepool {
+                    let totalT = inputScope == .includeCache ? group.totalTokens : group.freshTokens
+                    let latestRaw = group.latestDate.map { ISO8601DateFormatter.tokenUsage.string(from: $0) }
+                        ?? group.latestRawCreatedAt
+                    let latestDisplay = group.latestDate.map {
+                        TokenUsageDashboardSnapshot.formatLocalTimestamp(
+                            $0, now: now, calendar: calendar, locale: locale, timeZone: timeZone
+                        )
+                    } ?? latestRaw
 
-                return (
-                    row: TokenUsageDashboardSessionRow(
-                        id: key.id,
-                        runID: key.id,
-                        projectID: key.projectID,
-                        projectTitle: Self.projectTitle(key.projectID, language: language),
-                        title: localAliases[key.id] ?? Self.workItemTitle(key: key, language: language),
-                        value: Self.formatTokens(totalT),
-                        detail: TokenMeteringL10n.spansDetail(
-                            spanCount: spanCount,
-                            latencyMS: latency > 0 ? latency : nil,
-                            latest: latestDisplay,
-                            language: language
+                    return (
+                        row: TokenUsageDashboardSessionRow(
+                            id: key.id,
+                            runID: key.id,
+                            projectID: key.projectID,
+                            projectTitle: TokenUsageDashboardSnapshot.projectTitle(key.projectID, language: language),
+                            title: localAliases[key.id]
+                                ?? TokenUsageDashboardSnapshot.workItemTitle(key: key, language: language),
+                            value: TokenUsageDashboardSnapshot.formatTokens(totalT),
+                            detail: TokenMeteringL10n.spansDetail(
+                                spanCount: group.eventCount,
+                                latencyMS: group.latencyMS > 0 ? group.latencyMS : nil,
+                                latest: latestDisplay,
+                                language: language
+                            ),
+                            eventCount: group.eventCount
                         ),
-                        eventCount: spanCount
-                    ),
-                    latest: latestRaw,
-                    totalTokens: totalT,
-                    spanCount: spanCount,
-                    runCount: runIDs.count
-                )
+                        latest: latestRaw,
+                        totalTokens: totalT,
+                        spanCount: group.eventCount,
+                        runCount: group.runIDs.count
+                    )
+                }
             }
             .sorted { lhs, rhs in
                 if lhs.latest != rhs.latest {
@@ -78,5 +89,41 @@ extension TokenUsageDashboardSnapshot {
                 return lhs.row.title < rhs.row.title
             }
             .map(\.row)
+    }
+}
+
+private extension TokenUsageDashboardSessionAccumulator.Group {
+    mutating func add(_ row: TokenUsageDashboardSessionSourceRow) {
+        totalTokens += row.totalTokens
+        freshTokens += row.freshTokens
+        latencyMS += row.latencyMS
+        eventCount += row.eventCount
+        if let createdAt = row.createdAt {
+            latestDate = latestDate.map { max($0, createdAt) } ?? createdAt
+        }
+        latestRawCreatedAt = max(latestRawCreatedAt, row.rawCreatedAt)
+        runIDs.insert(row.runID)
+    }
+}
+
+extension TokenUsageDashboardSnapshot {
+    static func sessionRows(
+        sourceRows: [TokenUsageDashboardSessionSourceRow],
+        inputScope: TokenUsageInputScope,
+        language: TokenMeteringLanguage,
+        localAliases: [String: String],
+        calendar: Calendar,
+        now: Date,
+        locale: Locale,
+        timeZone: TimeZone
+    ) -> [TokenUsageDashboardSessionRow] {
+        var accumulator = TokenUsageDashboardSessionAccumulator()
+        for row in sourceRows {
+            accumulator.add(row)
+        }
+        return accumulator.rows(
+            inputScope: inputScope, language: language, localAliases: localAliases,
+            calendar: calendar, now: now, locale: locale, timeZone: timeZone
+        )
     }
 }

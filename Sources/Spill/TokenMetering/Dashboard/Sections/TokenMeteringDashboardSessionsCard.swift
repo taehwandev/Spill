@@ -137,13 +137,16 @@ private extension TokenMeteringDashboardSessionsCard {
                     .foregroundStyle(.secondary)
 
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    // Lazy: a long history holds thousands of folders, and one
+                    // built button per folder costs gigabytes.
+                    LazyHStack(spacing: 6) {
                         ForEach(store.snapshot.projectFilters) { filter in
                             projectFilterPill(filter)
                         }
                     }
                     .padding(.vertical, 1)
                 }
+                .frame(height: 26)
             }
         }
     }

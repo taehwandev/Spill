@@ -288,19 +288,17 @@ extension TokenUsageDashboardSnapshot {
             ])
         }
 
-        let sourceRowsData = usageStore.sessionSourceRows(
+        var sessionAccumulator = TokenUsageDashboardSessionAccumulator()
+        usageStore.forEachSessionSourceRow(
             startingAt: requestRange.start,
             endingBefore: requestRange.end,
             dashboardToolsOnly: dashboardToolsOnly,
             visibleTools: effectiveVisibleTools,
-            selectedTool: nil,
-            projectID: nil,
             calendar: calendar,
             database: database,
             failureObserver: failureObserver
-        )
-        let sessions = sessionRows(
-            sourceRows: sourceRowsData,
+        ) { sessionAccumulator.add($0) }
+        let sessions = sessionAccumulator.rows(
             inputScope: inputScope,
             language: language,
             localAliases: localAliases,
