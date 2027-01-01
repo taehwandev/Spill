@@ -60,6 +60,8 @@ final class TokenUsageDashboardStore: ObservableObject {
     /// same array the screen already holds, so keeping it costs no second copy.
     private var workItemBase: TokenUsageDashboardWorkItemBase?
     private var workItemBaseKey: TokenUsageDashboardSnapshotCache.Key?
+    /// The build that follows a Work Item clear, so arriving records cannot discard it.
+    private var workItemClearGeneration: Int?
     /// Latches on the first external full-refresh request and never resets. A
     /// transient first SQL failure restores `loadState` to `.idle` so the
     /// refresh button can retry, but the dashboard surface that asked is still
@@ -518,7 +520,8 @@ extension TokenUsageDashboardStore {
             }
             // Data that keeps arriving must not restart the build a new selection is
             // waiting for, or a long history never catches up; run it afterwards.
-            guard !(self.isAwaitingSelection && self.isRefreshing) else {
+            let isFinishingClear = self.workItemClearGeneration.map(self.snapshotBuildGate.isCurrent) ?? false
+            guard !((self.isAwaitingSelection || isFinishingClear) && self.isRefreshing) else {
                 self.hasPendingDataRefresh = true
                 return
             }
@@ -598,10 +601,11 @@ extension TokenUsageDashboardStore {
 }
 
 extension TokenUsageDashboardStore {
+    @discardableResult
     private func rebuildSnapshotFromCurrentEventsAsync(
         trackLiveUpdates: Bool = false,
         previousEvents: [TokenUsageEvent]? = nil
-    ) {
+    ) -> Int {
         isRefreshingCalendarOnly = false
         let generation = snapshotBuildGate.next()
         let currentEvents = events
@@ -757,6 +761,7 @@ extension TokenUsageDashboardStore {
                 )
             }
         }
+        return generation
     }
 }
 
@@ -1313,7 +1318,7 @@ extension TokenUsageDashboardStore {
         if showWorkItemBase(), !isRefreshing {
             return
         }
-        rebuildSnapshotFromCurrentEventsAsync()
+        workItemClearGeneration = rebuildSnapshotFromCurrentEventsAsync()
     }
 
     func updateAlias(for workItemID: String, alias: String) {
@@ -1462,25 +1467,40 @@ extension TokenUsageDashboardStore {
         appliedSelectionScope = key.scope
     }
 
-    private func currentWorkItemBase(for request: TokenUsageDashboardBuildRequest) -> TokenUsageDashboardSnapshotPair? {
+    /// The unfocused view of this same selection, possibly older than the newest records.
+    private func matchingWorkItemBase(
+        for request: TokenUsageDashboardBuildRequest
+    ) -> TokenUsageDashboardWorkItemBase? {
         guard let workItemBase, let workItemBaseKey,
-              workItemBase.dataRevision == usageStore.dashboardDataRevision,
               workItemBaseKey == TokenUsageDashboardSnapshotCache.Key(
                   scope: selectionScope, request: request, calendarMonthStart: calendarMonthStart
               )
         else { return nil }
-        return workItemBase.pair
+        return workItemBase
     }
 
+    /// Only a base read at the newest data may be narrowed to another Work Item.
+    private func currentWorkItemBase(for request: TokenUsageDashboardBuildRequest) -> TokenUsageDashboardSnapshotPair? {
+        guard let base = matchingWorkItemBase(for: request),
+              base.dataRevision == usageStore.dashboardDataRevision
+        else { return nil }
+        return base.pair
+    }
+
+    /// Shows the same selection without its focus. Returns true only when nothing newer
+    /// has arrived; otherwise the caller still has to refresh what is now on screen.
     private func showWorkItemBase() -> Bool {
-        guard !isOnboardingPreviewEnabled, let pair = currentWorkItemBase(for: snapshotBuildRequest()) else {
+        guard !isOnboardingPreviewEnabled,
+              let base = matchingWorkItemBase(for: snapshotBuildRequest())
+        else {
             return false
         }
         events = []
         loadedEventsDateRange = nil
-        snapshot = pair.filtered
-        unfilteredSnapshot = pair.unfiltered
-        return true
+        appliedSnapshotDataRevision = base.dataRevision
+        snapshot = base.pair.filtered
+        unfilteredSnapshot = base.pair.unfiltered
+        return base.dataRevision == usageStore.dashboardDataRevision
     }
 
     func clearPreview(for scope: TokenUsageClearScope) -> TokenUsageClearPreview {

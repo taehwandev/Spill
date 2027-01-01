@@ -232,8 +232,10 @@
   aggregates, avoiding raw event hydration even when the selection contains
   most of the history. Memory after clearing a folder or Work Item returns to
   the level of the view it was selected from, and clearing a Work Item shows
-  that view at once while its data is unchanged. Day selection retains the existing
-  period, tool eligibility, input-scope, comparison, and navigation semantics.
+  that view at once, even when newer records have arrived since it was read; it
+  then refreshes to the latest data, and arriving records must not restart that
+  refresh. Day selection retains the existing period, tool eligibility,
+  input-scope, comparison, and navigation semantics.
 - Calendar heatmaps retain raw-positive days in Fresh-only mode even when the
   exact fresh total is zero. Local day boundaries include DST transitions and
   partial query ranges; hidden tools cannot extend calendar history.

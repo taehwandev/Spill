@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import XCTest
 @testable import Spill
@@ -240,6 +241,68 @@ final class TokenUsageDashboardSelectionTests: XCTestCase {
         XCTAssertNil(store.snapshot.selectedSession)
     }
 
+    func testClearingAWorkItemAfterNewRecordsShowsTheSameViewAtOnce() async throws {
+        let usageStore = makeStore()
+        try usageStore.replaceEvents([
+            Self.event("span_first", date: Date(), tokens: 100),
+            Self.event("span_second", date: Date(), task: .debugging, tokens: 200)
+        ])
+        let store = makeDashboard(usageStore)
+        store.setSelectedPeriod(.all)
+        try await waitUntilLoaded(store)
+        let unfocused = store.snapshot
+        store.selectSession(try XCTUnwrap(unfocused.sessions.first).id)
+        try await waitUntilLoaded(store)
+        try usageStore.replaceEvents(usageStore.loadEvents() + [
+            Self.event("span_third", date: Date(), task: .debugging, tokens: 50)
+        ])
+
+        // No build can read while the store is locked, so this is what shows without one.
+        holdBuilds(usageStore)
+        store.clearWorkItemSelection()
+        let shownAtOnce = store.snapshot
+        let isCatchingUp = store.isDashboardRefreshInProgress
+        releaseBuilds(usageStore)
+
+        XCTAssertEqual(shownAtOnce, unfocused)
+        XCTAssertTrue(isCatchingUp)
+        try await waitUntilLoaded(store)
+        XCTAssertEqual(store.snapshot.totalTokens, 350)
+        XCTAssertNil(store.snapshot.selectedSession)
+    }
+
+    func testRecordsArrivingAfterAClearDoNotRestartItsRefresh() async throws {
+        let usageStore = makeStore()
+        try usageStore.replaceEvents([Self.event("span_first", date: Date())])
+        let notifications = NotificationCenter()
+        let store = TokenUsageDashboardStore(
+            usageStore: usageStore, loadsInitialPanelSummary: false,
+            notificationCenter: notifications, distributedNotificationCenter: NotificationCenter()
+        )
+        store.setSelectedPeriod(.all)
+        try await waitUntilLoaded(store)
+        store.selectSession(try XCTUnwrap(store.snapshot.sessions.first).id)
+        try await waitUntilLoaded(store)
+        usageStore.noteDataChanged()
+
+        var finishedRefreshes = 0
+        let observation = store.$isRefreshing.dropFirst().sink { finishedRefreshes += $0 ? 0 : 1 }
+        defer { observation.cancel() }
+        holdBuilds(usageStore)
+        store.clearWorkItemSelection()
+        notifications.post(name: TokenUsageStore.eventsDidChangeNotification, object: usageStore)
+        // Longer than the notification debounce, with the first build still unable to finish.
+        try? await Task.sleep(nanoseconds: 600_000_000)
+        releaseBuilds(usageStore)
+
+        // The clear's own refresh is published, then the one the new records asked for.
+        let deadline = ProcessInfo.processInfo.systemUptime + 10
+        while finishedRefreshes < 2, ProcessInfo.processInfo.systemUptime < deadline {
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        XCTAssertEqual(finishedRefreshes, 2)
+    }
+
     func testRapidSelectionChangesEndOnTheLastSelection() async throws {
         let fixture = try TokenUsageDashboardLargeFixture(eventCount: 20_000)
         defer { fixture.remove() }
@@ -263,6 +326,10 @@ final class TokenUsageDashboardSelectionTests: XCTestCase {
         XCTAssertEqual(store.snapshot.eventCount, 10_000)
         XCTAssertEqual(store.appliedSelectionScope, store.selectionScope)
     }
+
+    /// Synchronous wrappers: a held store lock keeps every background build from reading.
+    private func holdBuilds(_ usageStore: TokenUsageStore) { usageStore.lock.lock() }
+    private func releaseBuilds(_ usageStore: TokenUsageStore) { usageStore.lock.unlock() }
 
     private func makeStore() -> TokenUsageStore {
         let directory = FileManager.default.temporaryDirectory
